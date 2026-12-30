@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Patang Wars – Bo Kata!</title>
+<meta name="description" content="Punjab ki chhaton par patangbazi. Apni patang udao, dushman ki dor kaato." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Plus+Jakarta+Sans:wght@500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<canvas id="game" aria-label="Patang Wars game canvas"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div class="hud-row">
+    <div class="pill"><span class="lbl">Samay</span><span class="val" id="hudTime">90</span></div>
+    <div class="pill"><span class="lbl">Bo Kata</span><span class="val" id="hudScore">0</span></div>
+    <div class="pill"><span class="lbl">Jaan</span><span class="val" id="hudLives">3</span></div>
+  </div>
+  <div class="wind pill" id="hudWind"><span class="lbl">Hawa</span><span class="arrow" id="windArrow">➜</span></div>
+</div>
+
+<div class="pech" id="pech" hidden>
+  <div class="pech-title">PECH! Tap tap karke kheencho</div>
+  <div class="bar-row"><span>Aap</span><div class="bar"><div class="fill you" id="barYou"></div></div></div>
+  <div class="bar-row"><span>Dushman</span><div class="bar"><div class="fill enemy" id="barEnemy"></div></div></div>
+  <div class="bar-row"><span>Tension</span><div class="bar tension"><div class="fill tens" id="barTension"></div></div></div>
+  <div class="pech-hint" id="pechHint">Zyada tezi = dor tootegi. Laal se bacho.</div>
+</div>
+
+<div class="banner" id="banner" aria-live="polite"></div>
+
+<section class="screen" id="menu">
+  <div class="card">
+    <h1>Patang Wars</h1>
+    <p class="tag">Chhat tumhari, aasmaan tumhara.</p>
+    <ul class="how">
+      <li><b>Udao:</b> Screen par ungli rakho, patang ungli ki taraf jaayegi. Chhodoge to neeche aayegi.</li>
+      <li><b>Pech:</b> Apni dor dushman ki dor se cross karao.</li>
+      <li><b>Kheencho:</b> Pech mein jaldi-jaldi tap karo, lekin tension laal na ho.</li>
+      <li><b>Tip:</b> Dushman se upar raho, height bonus milega.</li>
+    </ul>
+    <button class="btn" id="startBtn">Khelo</button>
+    <p class="safety">Asli zindagi mein Chinese/nylon manjha mat use karo. Ye insaano aur panchhiyon ke liye khatarnak hai.</p>
+  </div>
+</section>
+
+<section class="screen" id="over" hidden>
+  <div class="card">
+    <h2 id="overTitle">Khel Khatam</h2>
+    <p class="big" id="overScore">0</p>
+    <p class="tag" id="overMsg">patang kaati</p>
+    <button class="btn" id="againBtn">Phir khelo</button>
+  </div>
+</section>
+
+<script src="game.js"></script>
+</body>
+</html>
