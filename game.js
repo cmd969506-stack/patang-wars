@@ -1,5 +1,5 @@
-// Patang Wars – prototype v0.1
-// Pure Canvas 2D, koi external library nahi.
+// Patang Wars – v0.2 (levels, dukaan, music)
+// Pure Canvas 2D + Web Audio, koi external library nahi.
 (() => {
   'use strict';
 
@@ -8,48 +8,164 @@
   const $ = (id) => document.getElementById(id);
 
   const ui = {
-    hud: $('hud'), time: $('hudTime'), score: $('hudScore'), lives: $('hudLives'), wind: $('windArrow'),
-    pech: $('pech'), barYou: $('barYou'), barEnemy: $('barEnemy'), barTension: $('barTension'), pechHint: $('pechHint'),
-    banner: $('banner'), menu: $('menu'), over: $('over'),
-    overTitle: $('overTitle'), overScore: $('overScore'), overMsg: $('overMsg'),
+    hud: $('hud'), time: $('hudTime'), score: $('hudScore'), lives: $('hudLives'), wind: $('windArrow'), city: $('hudCity'),
+    pech: $('pech'), pechTitle: $('pechTitle'), enemyName: $('enemyName'),
+    barYou: $('barYou'), barEnemy: $('barEnemy'), barTension: $('barTension'), pechHint: $('pechHint'),
+    banner: $('banner'),
+    screens: { menu: $('menu'), map: $('map'), shop: $('shop'), over: $('over') },
+    overTitle: $('overTitle'), overStars: $('overStars'), overScore: $('overScore'), overMsg: $('overMsg'), overCoins: $('overCoins'),
+    nextBtn: $('nextBtn'), cities: $('cities'), shopItems: $('shopItems'), menuCoins: $('menuCoins'),
   };
+
+  // ---------- Data ----------
+  const KITES = [
+    { id: 'guddi', name: 'Guddi', color: '#ffc43d', accent: '#e8436b', price: 0, control: 3.2, power: 1.0, lift: 1.0, pattern: 'dot' },
+    { id: 'tukkal', name: 'Tukkal', color: '#ff7a1f', accent: '#fff6e6', price: 150, control: 3.7, power: 1.1, lift: 1.1, pattern: 'band' },
+    { id: 'chil', name: 'Chil', color: '#2d6cdf', accent: '#ffc43d', price: 400, control: 4.3, power: 1.18, lift: 1.2, pattern: 'eye' },
+    { id: 'pari', name: 'Pari', color: '#d63384', accent: '#fff6e6', price: 800, control: 4.8, power: 1.28, lift: 1.3, pattern: 'phulkari' },
+    { id: 'shahi', name: 'Shahi Basant', color: '#f2c200', accent: '#1f6b3a', price: 1500, control: 5.4, power: 1.4, lift: 1.45, pattern: 'phulkari' },
+  ];
+  const MANJHA = [
+    { id: 'sooti', name: 'Sooti Dor', color: '#ffffff', price: 0, sharp: 6.5, strength: 100, decay: 32 },
+    { id: 'bareilly', name: 'Bareilly Cotton', color: '#ffd27a', price: 250, sharp: 7.6, strength: 115, decay: 36 },
+    { id: 'panda', name: 'Panda Dhaga', color: '#ff9ec0', price: 600, sharp: 8.6, strength: 130, decay: 40 },
+    { id: 'ustaad', name: 'Ustaad Special', color: '#9ef0d8', price: 1200, sharp: 9.8, strength: 148, decay: 46 },
+  ];
+  const CITIES = [
+    { name: 'Ludhiana', note: 'Lohri ki shaam, apni gali se shuruaat', boss: 'Ustaad Gurpreet', sky: ['#6fa8dc', '#f6c48a', '#f4955a', '#e0743f'], roofs: ['#c4744a', '#b8653d'], far: 'rgba(150,80,60,.35)', sun: [0.78, 0.58] },
+    { name: 'Amritsar', note: 'Sunehri subah, tez hawa', boss: 'Ustaad Harjeet', sky: ['#8ec5e8', '#fde3a7', '#f9c66a', '#e8a54a'], roofs: ['#d9a35b', '#c98f48'], far: 'rgba(170,120,60,.32)', sun: [0.22, 0.4] },
+    { name: 'Jaipur', note: 'Gulabi shehar ki chhatein', boss: 'Ustaad Rathore', sky: ['#7fb3e0', '#f7c6c7', '#f29a9a', '#d9707a'], roofs: ['#e0918a', '#cf7c76'], far: 'rgba(170,80,90,.3)', sun: [0.7, 0.45] },
+    { name: 'Ahmedabad', note: 'Uttarayan, aasmaan patangon se bhara', boss: 'Ustaad Patel', sky: ['#3d8fd6', '#8cc9f0', '#cde9f7', '#f2dcb0'], roofs: ['#c9a27a', '#b88f66'], far: 'rgba(90,110,140,.3)', sun: [0.5, 0.2] },
+    { name: 'Delhi', note: 'Purani Dilli, sabse bade khiladi', boss: 'Badshah Mirza', sky: ['#3b3f7a', '#8a5a9e', '#e08a7a', '#f2a65a'], roofs: ['#7a4a5a', '#6a3f4e'], far: 'rgba(60,40,80,.4)', sun: [0.3, 0.62] },
+  ];
+  const LEVELS = [];
+  CITIES.forEach((c, ci) => {
+    for (let li = 0; li < 3; li++) {
+      LEVELS.push({
+        city: ci, idx: li, boss: li === 2,
+        target: 2 + ci + li,
+        time: 80 + ci * 5 + (li === 2 ? 15 : 0),
+        diff: 1 + ci * 0.45 + li * 0.18,
+        maxEnemies: Math.min(4, 2 + Math.floor((ci + li) / 2)),
+      });
+    }
+  });
 
   // ---------- Config ----------
-  const ROUND_TIME = 90;
   const MAX_LIVES = 3;
   const WIND_CHANGE = 15;
-  const KITE_COLORS = ['#e8436b', '#1f9e8f', '#7b3fe4', '#2d6cdf', '#3aa845', '#d94f1e'];
+  const ENEMY_COLORS = ['#e8436b', '#1f9e8f', '#7b3fe4', '#2d6cdf', '#3aa845', '#d94f1e'];
 
-  // ---------- State ----------
+  // ---------- Save state (session memory) ----------
+  const save = {
+    coins: 100,
+    owned: { kites: ['guddi'], manjha: ['sooti'] },
+    equipped: { kite: 'guddi', manjha: 'sooti' },
+    stars: new Array(LEVELS.length).fill(0),
+    unlocked: 1,
+  };
+  const kiteDef = () => KITES.find((k) => k.id === save.equipped.kite);
+  const manjhaDef = () => MANJHA.find((m) => m.id === save.equipped.manjha);
+
+  // ---------- Runtime state ----------
   let W = 0, H = 0, DPR = 1, groundY = 0;
   let state = 'menu'; // menu | play | over
+  let level = LEVELS[0], levelIndex = 0, theme = CITIES[0];
   let player, enemies = [], particles = [], clouds = [], roofs = [];
-  let timeLeft, score, lives, wind, windTimer, pech, elapsed, bannerTimer = 0;
+  let timeLeft, score, lives, wind = { x: 0.6 }, windTimer, pech = null, elapsed, bannerTimer = 0;
+  let earned = 0, bossSpawned = false, bossCut = false, shopReturn = 'menu', shopTab = 'kites';
   const pointer = { down: false, x: 0, y: 0 };
 
-  // ---------- Audio (Web Audio, synthesized) ----------
-  let actx = null;
-  function audio() {
-    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
-    if (actx && actx.state === 'suspended') actx.resume();
-    return actx;
+  // ---------- Audio ----------
+  const audio = { ctx: null, master: null, music: null, sfx: null, muted: false, timer: null, step: 0, nextTime: 0, playing: false };
+  function initAudio() {
+    if (!audio.ctx) {
+      try {
+        const a = new (window.AudioContext || window.webkitAudioContext)();
+        audio.ctx = a;
+        audio.master = a.createGain(); audio.master.gain.value = audio.muted ? 0 : 1; audio.master.connect(a.destination);
+        audio.music = a.createGain(); audio.music.gain.value = 0.35; audio.music.connect(audio.master);
+        audio.sfx = a.createGain(); audio.sfx.gain.value = 0.9; audio.sfx.connect(audio.master);
+        const len = a.sampleRate * 0.5, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        audio.noise = buf;
+      } catch (e) { audio.ctx = null; }
+    }
+    if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
+    if (audio.ctx && !audio.playing) startMusic();
   }
-  function beep(freq, dur, type = 'sine', vol = 0.08, slide = 0) {
-    const a = actx; if (!a) return;
+  function tone(freq, dur, { type = 'sine', vol = 0.08, slide = 0, at = 0, out } = {}) {
+    const a = audio.ctx; if (!a) return;
+    const t = (at || a.currentTime);
     const o = a.createOscillator(), g = a.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, a.currentTime);
-    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), a.currentTime + dur);
-    g.gain.setValueAtTime(vol, a.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
-    o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + dur);
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(out || audio.sfx); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(dur, { vol = 0.1, freq = 1200, q = 1, type = 'bandpass', at = 0, out } = {}) {
+    const a = audio.ctx; if (!a || !audio.noise) return;
+    const t = at || a.currentTime;
+    const s = a.createBufferSource(); s.buffer = audio.noise;
+    const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(out || audio.sfx); s.start(t); s.stop(t + dur + 0.02);
+  }
+
+  // Bhangra-style dhol + tumbi loop (16 steps, 2 bars alternating)
+  const BPM = 104, STEP = 60 / BPM / 4;
+  const DHOL_LOW = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+  const DHOL_HIGH = [0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1];
+  const SCALE = [392, 440, 494, 587, 659, 784]; // G major pentatonic-ish
+  const TUMBI = [0, -1, 2, -1, 3, -1, 2, 1, 0, -1, 4, -1, 3, 2, 1, -1, 5, -1, 4, -1, 3, -1, 2, -1, 1, 2, 3, -1, 2, -1, 0, -1];
+  function startMusic() {
+    audio.playing = true;
+    audio.nextTime = audio.ctx.currentTime + 0.1;
+    audio.timer = setInterval(scheduleMusic, 40);
+  }
+  function scheduleMusic() {
+    const a = audio.ctx; if (!a) return;
+    while (audio.nextTime < a.currentTime + 0.15) {
+      const s = audio.step % 16, bar = Math.floor(audio.step / 16) % 2;
+      const t = audio.nextTime, intense = state === 'play';
+      if (DHOL_LOW[s]) tone(110, 0.22, { vol: 0.5, slide: -60, at: t, out: audio.music });
+      if (DHOL_HIGH[s] && (intense || s % 4 === 2)) noise(0.06, { vol: 0.22, freq: 2400, q: 2, at: t, out: audio.music });
+      const n = TUMBI[bar * 16 + s];
+      if (intense && n >= 0) tone(SCALE[n], 0.14, { type: 'square', vol: 0.045, slide: 8, at: t, out: audio.music });
+      if (!intense && s % 8 === 0) tone(SCALE[(bar * 2 + s / 8) % SCALE.length] / 2, 0.5, { type: 'triangle', vol: 0.05, at: t, out: audio.music });
+      audio.nextTime += STEP; audio.step++;
+    }
+  }
+  function say(text) {
+    if (audio.muted || !('speechSynthesis' in window)) return;
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'hi-IN'; u.rate = 1.05; u.pitch = 1.1; u.volume = 1;
+      window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
+    } catch (e) {}
   }
   const sfx = {
-    pull: () => beep(300 + Math.random() * 120, 0.06, 'triangle', 0.05, -120),
-    pech: () => { beep(520, 0.12, 'square', 0.04); setTimeout(() => beep(660, 0.12, 'square', 0.04), 90); },
-    win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle', 0.08), i * 90)); },
-    lose: () => beep(300, 0.5, 'sawtooth', 0.05, -220),
-    dhol: () => { beep(90, 0.18, 'sine', 0.18, -40); },
+    click: () => tone(660, 0.05, { type: 'triangle', vol: 0.06 }),
+    pull: () => { noise(0.07, { vol: 0.08, freq: 1800 + Math.random() * 800, q: 6 }); tone(260 + Math.random() * 80, 0.05, { type: 'triangle', vol: 0.03, slide: -90 }); },
+    pech: () => { noise(0.35, { vol: 0.12, freq: 900, q: 0.8, type: 'lowpass' }); tone(520, 0.1, { type: 'square', vol: 0.04 }); setTimeout(() => tone(700, 0.12, { type: 'square', vol: 0.04 }), 90); },
+    win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.2, { type: 'triangle', vol: 0.09 }), i * 80)); noise(0.8, { vol: 0.05, freq: 1500, q: 0.4 }); say('Bo Kaata!'); },
+    snap: () => { noise(0.12, { vol: 0.25, freq: 4000, type: 'highpass' }); tone(300, 0.5, { type: 'sawtooth', vol: 0.05, slide: -220 }); },
+    boss: () => { [196, 233, 196, 262].forEach((f, i) => setTimeout(() => tone(f, 0.25, { type: 'sawtooth', vol: 0.06 }), i * 160)); },
+    levelWin: () => { [523, 659, 784, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.22, { type: 'triangle', vol: 0.09 }), i * 110)); setTimeout(() => say('Shabaash!'), 300); },
+    levelLose: () => { [392, 349, 311, 262].forEach((f, i) => setTimeout(() => tone(f, 0.3, { type: 'triangle', vol: 0.07 }), i * 160)); },
+    coin: () => { tone(988, 0.07, { type: 'square', vol: 0.04 }); setTimeout(() => tone(1319, 0.12, { type: 'square', vol: 0.04 }), 60); },
   };
+  function setMuted(m) {
+    audio.muted = m;
+    if (audio.master) audio.master.gain.value = m ? 0 : 1;
+    if (m && 'speechSynthesis' in window) try { window.speechSynthesis.cancel(); } catch (e) {}
+    $('muteWaves').style.display = m ? 'none' : '';
+    $('muteX').style.display = m ? '' : 'none';
+    $('muteBtn').setAttribute('aria-label', m ? 'Aawaz chalu karo' : 'Aawaz band karo');
+  }
+  $('muteBtn').addEventListener('click', (e) => { e.stopPropagation(); initAudio(); setMuted(!audio.muted); });
 
   // ---------- Helpers ----------
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -64,8 +180,6 @@
     if (t > 0.05 && t < 0.97 && u > 0.05 && u < 0.97) return { x: p1.x + t * (p2.x - p1.x), y: p1.y + t * (p2.y - p1.y) };
     return null;
   }
-
-  // Dor ko sag ke saath curve banao (anchor → kite)
   function stringPoints(k, n = 10) {
     const ax = k.ax, ay = k.ay, bx = k.x, by = k.y + 10;
     const len = dist(ax, ay, bx, by);
@@ -78,7 +192,6 @@
     }
     return pts;
   }
-
   function stringsCross(a, b) {
     const pa = stringPoints(a, 8), pb = stringPoints(b, 8);
     for (let i = 0; i < pa.length - 1; i++)
@@ -89,7 +202,7 @@
     return null;
   }
 
-  // ---------- World setup ----------
+  // ---------- World ----------
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
@@ -99,14 +212,14 @@
     buildRoofs();
     if (player) { player.ax = W * 0.5; player.ay = roofTop(W * 0.5) - 26; }
     enemies.forEach((e) => { e.ax = clamp(e.ax, 20, W - 20); e.ay = roofTop(e.ax) - 24; });
+    menuKites = [];
   }
-
   function buildRoofs() {
     roofs = [];
     let x = -20;
     while (x < W + 40) {
       const w = rand(70, 130);
-      roofs.push({ x, w, h: rand(H * 0.12, H * 0.24), tank: Math.random() < 0.35, color: Math.random() < 0.5 ? '#c4744a' : '#b8653d' });
+      roofs.push({ x, w, h: rand(H * 0.12, H * 0.24), tank: Math.random() < 0.35, shade: Math.random() < 0.5 ? 0 : 1 });
       x += w + rand(-6, 4);
     }
     clouds = Array.from({ length: 6 }, () => ({ x: rand(0, W), y: rand(H * 0.05, H * 0.45), s: rand(0.6, 1.4), v: rand(4, 12) }));
@@ -116,64 +229,197 @@
     return r ? H - r.h : groundY;
   }
 
-  function makeKite(ax, color, isPlayer) {
+  function makeKite(ax, opts) {
+    const isPlayer = !!opts.isPlayer;
     const ay = roofTop(ax) - (isPlayer ? 26 : 24);
     return {
       ax, ay, x: ax + rand(-20, 20), y: ay - 120, vx: 0, vy: 0,
-      color, isPlayer, alive: true, falling: false, rot: 0, vr: 0,
+      color: opts.color, accent: opts.accent || '#fff6e6', pattern: opts.pattern || 'dot', size: opts.size || 1,
+      isPlayer, isBoss: !!opts.isBoss, name: opts.name || 'Dushman',
+      alive: true, falling: false, rot: 0, vr: 0,
       maxLen: Math.min(H * 0.78, 620), tailPhase: rand(0, 6),
-      ai: isPlayer ? null : { tx: 0, ty: 0, timer: 0, aggro: rand(0.4, 0.9) },
+      ai: isPlayer ? null : { tx: 0, ty: 0, timer: 0, aggro: opts.aggro || rand(0.4, 0.9) },
       respawn: 0,
     };
   }
-
-  function spawnEnemy() {
+  function makePlayer() {
+    const d = kiteDef();
+    const p = makeKite(W * 0.5, { isPlayer: true, color: d.color, accent: d.accent, pattern: d.pattern, size: 1.1 });
+    p.y = p.ay - 180;
+    return p;
+  }
+  function spawnEnemy(boss) {
     const side = Math.random() < 0.5 ? rand(W * 0.06, W * 0.36) : rand(W * 0.64, W * 0.94);
-    const used = new Set(enemies.map((e) => e.color));
-    const color = KITE_COLORS.find((c) => !used.has(c)) || KITE_COLORS[0];
-    const e = makeKite(side, color, false);
+    const used = new Set(enemies.filter((e) => e.alive).map((e) => e.color));
+    const color = boss ? '#2b1a12' : ENEMY_COLORS.find((c) => !used.has(c)) || ENEMY_COLORS[0];
+    const e = makeKite(side, boss
+      ? { color, accent: '#ffc43d', pattern: 'eye', size: 1.45, isBoss: true, name: theme.boss, aggro: 0.95 }
+      : { color, accent: '#fff6e6', pattern: Math.random() < 0.5 ? 'dot' : 'band' });
     e.y = e.ay - rand(150, 260);
     enemies.push(e);
+    return e;
+  }
+  const difficulty = () => level.diff + elapsed / 120;
+  const regularsNeeded = () => (level.boss ? level.target - 1 : level.target);
+
+  // ---------- Screens ----------
+  function show(name) {
+    Object.entries(ui.screens).forEach(([k, el]) => { el.hidden = k !== name; });
+    if (name === 'map') renderMap();
+    if (name === 'shop') renderShop();
+    refreshCoins();
+  }
+  function hideScreens() { Object.values(ui.screens).forEach((el) => { el.hidden = true; }); }
+  function refreshCoins() {
+    ui.menuCoins.textContent = save.coins;
+    document.querySelectorAll('.coinsVal').forEach((el) => { el.textContent = save.coins; });
   }
 
-  function difficulty() { return 1 + score * 0.12 + elapsed / 60; }
+  function starsText(n) { return '★'.repeat(n) + '<span class="off">' + '★'.repeat(3 - n) + '</span>'; }
 
-  function startGame() {
-    audio(); sfx.dhol();
+  function renderMap() {
+    ui.cities.innerHTML = '';
+    CITIES.forEach((c, ci) => {
+      const first = ci * 3;
+      const locked = first >= save.unlocked;
+      const card = document.createElement('div');
+      card.className = 'city-card' + (locked ? ' locked' : '');
+      card.style.background = `linear-gradient(135deg, ${c.sky[1]}55, ${c.sky[3]}aa), rgba(43,26,18,.4)`;
+      card.innerHTML = `<h3>${ci + 1}. ${c.name}</h3><p>${locked ? 'Pichhla shehar jeeto to khulega' : c.note}</p><div class="lvls"></div>`;
+      const grid = card.querySelector('.lvls');
+      for (let li = 0; li < 3; li++) {
+        const idx = first + li, L = LEVELS[idx];
+        const b = document.createElement('button');
+        b.className = 'lvl' + (L.boss ? ' boss' : '');
+        const open = idx < save.unlocked;
+        b.disabled = !open;
+        b.innerHTML = `<b>${L.boss ? 'Boss' : li + 1}</b><small>${open ? L.target + ' patang' : 'Band'}</small><span class="s">${open ? starsText(save.stars[idx]) : ''}</span>`;
+        b.setAttribute('aria-label', `${c.name} level ${li + 1}${open ? '' : ' band hai'}`);
+        b.addEventListener('click', () => { sfx.click(); startLevel(idx); });
+        grid.appendChild(b);
+      }
+      ui.cities.appendChild(card);
+    });
+  }
+
+  function kiteIcon(def) {
+    const c = document.createElement('canvas');
+    c.width = 104; c.height = 104;
+    const g = c.getContext('2d');
+    g.scale(2, 2); g.translate(26, 24);
+    drawKiteShape(g, { color: def.color, accent: def.accent, pattern: def.pattern, tailPhase: 1, isPlayer: false }, 0.85);
+    return c;
+  }
+  function manjhaIcon(def) {
+    const c = document.createElement('canvas');
+    c.width = 104; c.height = 104;
+    const g = c.getContext('2d');
+    g.scale(2, 2);
+    g.fillStyle = '#8a5a3c'; g.beginPath(); g.ellipse(26, 26, 18, 10, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = def.color; g.beginPath(); g.ellipse(26, 26, 14, 8, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(43,26,18,.35)'; g.lineWidth = 1;
+    for (let i = -10; i <= 10; i += 4) { g.beginPath(); g.moveTo(26 + i, 19); g.lineTo(26 + i + 3, 33); g.stroke(); }
+    g.fillStyle = '#5a3a26'; g.fillRect(6, 24, 6, 4); g.fillRect(40, 24, 6, 4);
+    return c;
+  }
+  function statRow(label, v) { return `<div class="stat"><span>${label}</span><div class="bar"><div class="fill" style="width:${Math.round(clamp(v, 0.05, 1) * 100)}%"></div></div></div>`; }
+
+  function renderShop() {
+    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === shopTab));
+    ui.shopItems.innerHTML = '';
+    const list = shopTab === 'kites' ? KITES : MANJHA;
+    const ownedList = shopTab === 'kites' ? save.owned.kites : save.owned.manjha;
+    const eqId = shopTab === 'kites' ? save.equipped.kite : save.equipped.manjha;
+    list.forEach((it) => {
+      const owned = ownedList.includes(it.id), eq = eqId === it.id;
+      const row = document.createElement('div');
+      row.className = 'item' + (eq ? ' on' : '');
+      const sw = document.createElement('div'); sw.className = 'swatch';
+      sw.appendChild(shopTab === 'kites' ? kiteIcon(it) : manjhaIcon(it));
+      const info = document.createElement('div');
+      info.innerHTML = `<h4>${it.name}</h4>` + (shopTab === 'kites'
+        ? statRow('Control', (it.control - 2.5) / 3) + statRow('Taakat', (it.power - 0.85) / 0.6) + statRow('Lift', (it.lift - 0.85) / 0.65)
+        : statRow('Kaat', (it.sharp - 5) / 5) + statRow('Mazbooti', (it.strength - 80) / 75) + statRow('Aaram', (it.decay - 25) / 25));
+      const btn = document.createElement('button');
+      btn.className = 'buy' + (eq ? ' equipped' : owned ? ' equip' : '');
+      btn.textContent = eq ? 'Laga hai' : owned ? 'Lagao' : `${it.price} sikke`;
+      btn.disabled = eq || (!owned && save.coins < it.price);
+      btn.addEventListener('click', () => buyOrEquip(shopTab, it.id));
+      row.append(sw, info, btn);
+      ui.shopItems.appendChild(row);
+    });
+  }
+  function buyOrEquip(tab, id) {
+    const list = tab === 'kites' ? KITES : MANJHA;
+    const owned = tab === 'kites' ? save.owned.kites : save.owned.manjha;
+    const it = list.find((x) => x.id === id);
+    if (!owned.includes(id)) {
+      if (save.coins < it.price) return false;
+      save.coins -= it.price; owned.push(id); sfx.coin();
+    } else sfx.click();
+    if (tab === 'kites') save.equipped.kite = id; else save.equipped.manjha = id;
+    renderShop(); refreshCoins();
+    return true;
+  }
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { sfx.click(); shopTab = t.dataset.tab; renderShop(); }));
+
+  // ---------- Level flow ----------
+  function startLevel(idx) {
+    initAudio();
+    levelIndex = idx; level = LEVELS[idx]; theme = CITIES[level.city];
     state = 'play';
-    timeLeft = ROUND_TIME; score = 0; lives = MAX_LIVES; elapsed = 0;
+    timeLeft = level.time; score = 0; lives = MAX_LIVES; elapsed = 0; earned = 0;
+    bossSpawned = false; bossCut = false;
     wind = { x: rand(0.4, 1) * (Math.random() < 0.5 ? -1 : 1) };
     windTimer = WIND_CHANGE;
     pech = null; particles = []; enemies = [];
-    player = makeKite(W * 0.5, '#ffc43d', true);
-    player.y = player.ay - 200;
-    spawnEnemy(); spawnEnemy();
-    ui.menu.hidden = true; ui.over.hidden = true; ui.hud.hidden = false; ui.pech.hidden = true;
+    buildRoofs();
+    player = makePlayer();
+    for (let i = 0; i < Math.min(2, level.maxEnemies); i++) spawnEnemy(false);
+    hideScreens(); ui.hud.hidden = false; ui.pech.hidden = true;
+    ui.city.textContent = `${theme.name} ${level.boss ? 'Boss' : level.idx + 1}`;
     updateHud();
-    showBanner('Udao!', false, 900);
+    showBanner(level.boss ? 'Boss Level' : `${theme.name}`, false, 1000);
   }
 
-  function endGame() {
+  function endLevel(won) {
     state = 'over';
     pech = null; ui.pech.hidden = true; ui.hud.hidden = true;
-    ui.overTitle.textContent = lives <= 0 ? 'Dor Khatam' : 'Samay Khatam';
-    ui.overScore.textContent = score;
-    const rank = score >= 12 ? 'Aasmaan ka Raja' : score >= 8 ? 'Ustaad' : score >= 5 ? 'Patangbaaz' : score >= 2 ? 'Shaukeen' : 'Naya Khiladi';
-    ui.overMsg.textContent = `patang kaati · Rank: ${rank}`;
-    ui.over.hidden = false;
+    let stars = 0;
+    if (won) {
+      stars = lives >= 3 ? 3 : lives === 2 ? 2 : 1;
+      const clearBonus = 40 + level.city * 20 + (level.boss ? 60 : 0);
+      const firstTime = save.stars[levelIndex] === 0;
+      earned += clearBonus + stars * 10 + (firstTime ? 30 : 0);
+      save.stars[levelIndex] = Math.max(save.stars[levelIndex], stars);
+      if (levelIndex + 1 < LEVELS.length) save.unlocked = Math.max(save.unlocked, levelIndex + 2);
+      sfx.levelWin();
+    } else sfx.levelLose();
+    save.coins += earned;
+
+    const last = levelIndex === LEVELS.length - 1;
+    ui.overTitle.textContent = won ? (last ? 'Aasmaan ke Raja!' : level.boss ? `${theme.name} Jeet Liya!` : 'Level Paar!') : lives <= 0 ? 'Dor Khatam' : 'Samay Khatam';
+    ui.overStars.innerHTML = starsText(stars);
+    ui.overScore.textContent = `${score}/${level.target}`;
+    ui.overMsg.textContent = won
+      ? (level.boss ? `${theme.boss} ki patang kaat di` : 'patang kaati')
+      : `Zaroorat thi ${level.target} ki. Dukaan se behtar patang ya manjha lo.`;
+    ui.overCoins.textContent = `+${earned} sikke · Kul ${save.coins}`;
+    ui.nextBtn.hidden = !(won && !last);
+    ui.nextBtn.textContent = level.boss ? 'Agla Shehar' : 'Agla Level';
+    show('over');
   }
 
-  // ---------- Banner ----------
+  // ---------- Banner / HUD ----------
   function showBanner(text, bad, ms = 1100) {
     ui.banner.textContent = text;
     ui.banner.classList.toggle('bad', !!bad);
     ui.banner.classList.add('show');
     bannerTimer = ms / 1000;
   }
-
   function updateHud() {
     ui.time.textContent = Math.ceil(timeLeft);
-    ui.score.textContent = score;
+    ui.score.textContent = `${score}/${level.target}`;
     ui.lives.textContent = '♦'.repeat(Math.max(0, lives)) || '0';
     ui.wind.style.transform = `scaleX(${wind.x >= 0 ? 1 : -1}) scale(${0.8 + Math.abs(wind.x) * 0.5})`;
   }
@@ -187,9 +433,7 @@
   function onDown(e) {
     if (state !== 'play') return;
     if (e.cancelable) e.preventDefault();
-    audio();
-    setPointer(e);
-    pointer.down = true;
+    initAudio(); setPointer(e); pointer.down = true;
     if (pech) pullTap();
   }
   function onMove(e) { if (state === 'play') { if (e.cancelable) e.preventDefault(); setPointer(e); } }
@@ -201,73 +445,92 @@
   window.addEventListener('mousemove', onMove);
   window.addEventListener('mouseup', onUp);
   window.addEventListener('keydown', (e) => { if (e.code === 'Space' && state === 'play' && pech) { e.preventDefault(); pullTap(); } });
-  $('startBtn').addEventListener('click', startGame);
-  $('againBtn').addEventListener('click', startGame);
+
+  $('playBtn').addEventListener('click', () => { initAudio(); sfx.click(); show('map'); });
+  $('shopBtn').addEventListener('click', () => { initAudio(); sfx.click(); shopReturn = 'menu'; show('shop'); });
+  $('overShopBtn').addEventListener('click', () => { sfx.click(); shopReturn = 'over'; show('shop'); });
+  $('shopBack').addEventListener('click', () => { sfx.click(); show(shopReturn); });
+  $('mapBtn').addEventListener('click', () => { sfx.click(); show('map'); });
+  $('againBtn').addEventListener('click', () => { sfx.click(); startLevel(levelIndex); });
+  $('nextBtn').addEventListener('click', () => { sfx.click(); startLevel(levelIndex + 1); });
+  document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { sfx.click(); show(b.dataset.go); }));
   window.addEventListener('resize', resize);
 
-  // ---------- Pech (fight) ----------
+  // ---------- Pech ----------
   function startPech(enemy, at) {
     pech = { enemy, you: 0, them: 0, tension: 20, at, t: 0 };
     ui.pech.hidden = false;
+    ui.enemyName.textContent = enemy.isBoss ? 'Ustaad' : 'Dushman';
+    ui.pechTitle.textContent = enemy.isBoss ? `${enemy.name} se PECH!` : 'PECH! Tap tap karke kheencho';
     sfx.pech();
     showBanner('PECH!', false, 700);
   }
-
   function pullTap() {
     if (!pech) return;
+    const k = kiteDef(), m = manjhaDef();
     const heightBonus = player.y < pech.enemy.y - 15 ? 1.3 : 1;
-    pech.you += 6.5 * heightBonus;
+    pech.you += m.sharp * k.power * heightBonus * (pech.enemy.isBoss ? 0.8 : 1);
     pech.tension += 11;
     sfx.pull();
     if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) {}
   }
-
   function updatePech(dt) {
-    const p = pech;
+    const p = pech, m = manjhaDef();
     p.t += dt;
-    p.tension = Math.max(0, p.tension - 32 * dt);
-    const rate = 9 + difficulty() * 4.5;
-    const enemyHeight = pech.enemy.y < player.y - 15 ? 1.25 : 1;
+    p.tension = Math.max(0, p.tension - m.decay * dt);
+    const rate = (9 + difficulty() * 4.5) * (p.enemy.isBoss ? 1.35 : 1);
+    const enemyHeight = p.enemy.y < player.y - 15 ? 1.25 : 1;
     p.them += rate * enemyHeight * dt * (0.7 + Math.random() * 0.6);
+    const tPct = (p.tension / m.strength) * 100;
     ui.barYou.style.width = Math.min(100, p.you) + '%';
     ui.barEnemy.style.width = Math.min(100, p.them) + '%';
-    ui.barTension.style.width = Math.min(100, p.tension) + '%';
-    ui.barTension.style.background = p.tension > 80 ? 'var(--rose)' : p.tension > 55 ? 'var(--marigold)' : 'var(--teal)';
-    ui.pechHint.textContent = p.tension > 80 ? 'Ruko! Dor tootne wali hai' : player.y < p.enemy.y - 15 ? 'Height bonus mil raha hai' : 'Zyada tezi = dor tootegi. Laal se bacho.';
-
-    if (p.tension >= 100) return resolvePech(false, 'Dor Tooti!');
+    ui.barTension.style.width = Math.min(100, tPct) + '%';
+    ui.barTension.style.background = tPct > 80 ? 'var(--rose)' : tPct > 55 ? 'var(--marigold)' : 'var(--teal)';
+    ui.pechHint.textContent = tPct > 80 ? 'Ruko! Dor tootne wali hai' : player.y < p.enemy.y - 15 ? 'Height bonus mil raha hai' : 'Zyada tezi = dor tootegi. Laal se bacho.';
+    if (p.tension >= m.strength) return resolvePech(false, 'Dor Tooti!');
     if (p.you >= 100) return resolvePech(true);
     if (p.them >= 100) return resolvePech(false, 'Kat Gayi!');
   }
-
   function resolvePech(won, msg) {
     const enemy = pech.enemy, at = pech.at;
     pech = null; ui.pech.hidden = true;
     if (won) {
       score++;
+      earned += enemy.isBoss ? 40 : 10 + level.city * 2;
+      if (enemy.isBoss) bossCut = true;
       cutKite(enemy, at);
       showBanner('BO KATA!');
       sfx.win();
-      burst(at.x, at.y, 36);
-      setTimeout(() => { if (state === 'play' && enemies.filter((e) => e.alive).length < maxEnemies()) spawnEnemy(); }, 1200);
+      burst(at.x, at.y, enemy.isBoss ? 70 : 36);
+      if (score >= level.target && (!level.boss || bossCut)) { setTimeout(() => state === 'play' && endLevel(true), 1400); }
+      else setTimeout(() => { if (state === 'play') maybeSpawn(); }, 1200);
     } else {
       lives--;
       cutKite(player, at);
       player.respawn = 1.6;
       showBanner(msg, true);
-      sfx.lose();
-      if (lives <= 0) setTimeout(() => state === 'play' && endGame(), 1300);
+      sfx.snap();
+      if (lives <= 0) setTimeout(() => state === 'play' && endLevel(false), 1300);
     }
     updateHud();
   }
-
-  function maxEnemies() { return Math.min(4, 2 + Math.floor(score / 3)); }
-
+  function maybeSpawn() {
+    const alive = enemies.filter((e) => e.alive);
+    if (level.boss && !bossSpawned && score >= regularsNeeded()) {
+      bossSpawned = true;
+      if (pech) { pech = null; ui.pech.hidden = true; }
+      enemies.filter((e) => e.alive).forEach((e) => { e.alive = false; e.falling = true; e.vx = (e.x < W / 2 ? -1 : 1) * 120; e.vy = -60; e.vr = rand(-2, 2); e.cutAt = null; });
+      spawnEnemy(true);
+      sfx.boss(); showBanner(`${theme.boss} aa gaye!`, true, 1500);
+      return;
+    }
+    if (level.boss && bossSpawned) return;
+    if (alive.length < level.maxEnemies) spawnEnemy(false);
+  }
   function cutKite(k, at) {
     k.alive = false; k.falling = true; k.vx = wind.x * 40 + rand(-30, 30); k.vy = -40; k.vr = rand(-3, 3);
     k.cutAt = { x: at.x, y: at.y };
   }
-
   function burst(x, y, n) {
     const cols = ['#ffc43d', '#ff8a1f', '#e8436b', '#fff6e6', '#1f9e8f'];
     for (let i = 0; i < n; i++) {
@@ -281,92 +544,75 @@
     const d = dist(k.ax, k.ay, k.x, k.y);
     if (d > k.maxLen) { const f = k.maxLen / d; k.x = k.ax + (k.x - k.ax) * f; k.y = k.ay + (k.y - k.ay) * f; }
     k.x = clamp(k.x, 16, W - 16);
-    k.y = clamp(k.y, 56, k.ay - 40);
+    k.y = clamp(k.y, 96, k.ay - 40);
   }
-
-  function updateKiteFlight(k, tx, ty, steering, dt, power) {
-    if (steering) {
-      k.vx += (tx - k.x) * power * dt;
-      k.vy += (ty - k.y) * power * dt;
-    } else {
-      k.vy += 55 * dt; // dheere neeche
-    }
+  function updateKiteFlight(k, tx, ty, steering, dt, power, lift = 1) {
+    if (steering) { k.vx += (tx - k.x) * power * dt; k.vy += (ty - k.y) * power * dt; }
+    else k.vy += (55 / lift) * dt;
     k.vx += wind.x * 38 * dt;
     k.vx *= Math.pow(0.12, dt); k.vy *= Math.pow(0.12, dt);
     k.x += k.vx * dt; k.y += k.vy * dt;
     constrain(k);
     k.tailPhase += dt * 6;
   }
-
   function updateFalling(k, dt) {
     k.vy += 60 * dt; k.vy = Math.min(k.vy, 90);
     k.vx += (wind.x * 50 - k.vx) * dt;
     k.x += k.vx * dt + Math.sin(k.tailPhase) * 20 * dt; k.y += k.vy * dt;
     k.rot += k.vr * dt; k.tailPhase += dt * 4;
   }
-
   function updateAI(e, dt) {
     const ai = e.ai;
     ai.timer -= dt;
     if (ai.timer <= 0) {
-      ai.timer = rand(1.2, 2.6);
+      ai.timer = rand(1.2, 2.6) / (e.isBoss ? 1.4 : 1);
       if (player.alive && Math.random() < ai.aggro) {
-        // player ki dor ke beech ke paas jao taaki cross ho
         const sp = stringPoints(player, 6);
         const p = sp[Math.floor(rand(2, 5))];
         ai.tx = p.x + rand(-90, 90) + (e.ax < player.ax ? 70 : -70);
-        ai.ty = Math.min(p.y, player.y) - rand(0, 80);
-      } else {
-        ai.tx = e.ax + rand(-W * 0.3, W * 0.3); ai.ty = rand(H * 0.12, H * 0.45);
-      }
+        ai.ty = Math.min(p.y, player.y) - rand(0, e.isBoss ? 120 : 80);
+      } else { ai.tx = e.ax + rand(-W * 0.3, W * 0.3); ai.ty = rand(H * 0.15, H * 0.45); }
     }
-    updateKiteFlight(e, ai.tx, ai.ty, true, dt, 0.9 + difficulty() * 0.15);
+    updateKiteFlight(e, ai.tx, ai.ty, true, dt, (0.9 + difficulty() * 0.15) * (e.isBoss ? 1.3 : 1));
   }
 
   let pechCooldown = 0;
   function update(dt) {
-    clouds.forEach((c) => { c.x += c.v * Math.sign(wind ? wind.x || 1 : 1) * dt; if (c.x > W + 120) c.x = -120; if (c.x < -120) c.x = W + 120; });
+    clouds.forEach((c) => { c.x += c.v * Math.sign(wind.x || 1) * dt; if (c.x > W + 120) c.x = -120; if (c.x < -120) c.x = W + 120; });
     if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) ui.banner.classList.remove('show'); }
     particles.forEach((p) => { p.vy += 220 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
     particles = particles.filter((p) => p.life > 0);
 
     if (state !== 'play') { idleMenu(dt); return; }
 
-    elapsed += dt;
-    timeLeft -= dt;
-    windTimer -= dt;
+    elapsed += dt; timeLeft -= dt; windTimer -= dt;
     if (windTimer <= 0) {
       windTimer = WIND_CHANGE;
       const old = Math.sign(wind.x);
-      wind.x = rand(0.3, 1) * (Math.random() < 0.6 ? -old : old);
+      wind.x = rand(0.3, 1) * (Math.random() < 0.6 ? -old : old) * (1 + level.city * 0.08);
       showBanner('Hawa badli', false, 800);
+      noise(1.2, { vol: 0.06, freq: 500, q: 0.5, type: 'lowpass' });
     }
-    if (timeLeft <= 0) { timeLeft = 0; updateHud(); endGame(); return; }
+    if (timeLeft <= 0) { timeLeft = 0; updateHud(); endLevel(false); return; }
 
-    // Player
+    const k = kiteDef();
     if (player.alive) {
       if (pech) { player.vx *= 0.9; player.vy *= 0.9; player.x += Math.sin(elapsed * 20) * 0.6; constrain(player); }
-      else updateKiteFlight(player, pointer.x, pointer.y - 30, pointer.down, dt, 3.2);
+      else updateKiteFlight(player, pointer.x, pointer.y - 30, pointer.down, dt, k.control, k.lift);
     } else {
       updateFalling(player, dt);
       player.respawn -= dt;
-      if (player.respawn <= 0 && lives > 0) {
-        const fresh = makeKite(W * 0.5, '#ffc43d', true);
-        fresh.y = fresh.ay - 140;
-        player = fresh;
-        showBanner('Nayi patang', false, 700);
-      }
+      if (player.respawn <= 0 && lives > 0) { player = makePlayer(); player.y = player.ay - 140; showBanner('Nayi patang', false, 700); }
     }
 
-    // Enemies
     enemies.forEach((e) => {
       if (e.alive) { if (pech && pech.enemy === e) { e.vx *= 0.9; e.vy *= 0.9; } else updateAI(e, dt); }
       else updateFalling(e, dt);
     });
     enemies = enemies.filter((e) => e.alive || e.y < H + 60);
-    if (enemies.filter((e) => e.alive).length < maxEnemies() && Math.random() < dt * 0.25) spawnEnemy();
+    if (!(level.boss && bossSpawned) && enemies.filter((e) => e.alive).length < level.maxEnemies && Math.random() < dt * 0.25) maybeSpawn();
+    if (level.boss && !bossSpawned && score >= regularsNeeded()) maybeSpawn();
 
-    // Pech detection
     pechCooldown -= dt;
     if (pech) updatePech(dt);
     else if (player.alive && pechCooldown <= 0) {
@@ -376,17 +622,21 @@
         if (hit) { startPech(e, hit); pechCooldown = 0.8; break; }
       }
     }
-
     if (Math.floor(timeLeft) !== Math.floor(timeLeft + dt)) updateHud();
   }
 
-  // Menu background: patangein apne aap udti hain
   let menuKites = [];
   function idleMenu(dt) {
-    if (!wind) wind = { x: 0.6 };
     if (!menuKites.length) {
-      menuKites = [0.2, 0.5, 0.8].map((f, i) => { const k = makeKite(W * f, ['#ffc43d', '#e8436b', '#1f9e8f'][i], i === 1); k.ai = { tx: 0, ty: 0, timer: 0, aggro: 0 }; return k; });
+      menuKites = [0.2, 0.5, 0.8].map((f, i) => {
+        const d = i === 1 ? kiteDef() : { color: ['#e8436b', '', '#1f9e8f'][i], accent: '#fff6e6', pattern: 'dot' };
+        const k = makeKite(W * f, { color: d.color, accent: d.accent, pattern: d.pattern });
+        k.ai = { tx: 0, ty: 0, timer: 0, aggro: 0 };
+        return k;
+      });
     }
+    const d = kiteDef();
+    menuKites[1].color = d.color; menuKites[1].accent = d.accent; menuKites[1].pattern = d.pattern;
     menuKites.forEach((k) => {
       k.ai.timer -= dt;
       if (k.ai.timer <= 0) { k.ai.timer = rand(1.5, 3); k.ai.tx = k.ax + rand(-120, 120); k.ai.ty = rand(H * 0.12, H * 0.4); }
@@ -396,18 +646,14 @@
 
   // ---------- Render ----------
   function drawSky() {
+    const s = theme.sky;
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#6fa8dc');
-    g.addColorStop(0.45, '#f6c48a');
-    g.addColorStop(0.8, '#f4955a');
-    g.addColorStop(1, '#e0743f');
+    g.addColorStop(0, s[0]); g.addColorStop(0.45, s[1]); g.addColorStop(0.8, s[2]); g.addColorStop(1, s[3]);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // Sooraj
-    const sx = W * 0.78, sy = H * 0.58;
+    const sx = W * theme.sun[0], sy = H * theme.sun[1];
     const sg = ctx.createRadialGradient(sx, sy, 10, sx, sy, 140);
     sg.addColorStop(0, 'rgba(255,240,190,1)'); sg.addColorStop(0.3, 'rgba(255,214,140,.7)'); sg.addColorStop(1, 'rgba(255,200,120,0)');
     ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 140, 0, Math.PI * 2); ctx.fill();
-    // Baadal
     ctx.fillStyle = 'rgba(255,246,230,.55)';
     clouds.forEach((c) => {
       ctx.beginPath();
@@ -416,26 +662,23 @@
       ctx.fill();
     });
   }
-
   function drawCity() {
-    // door ki skyline
-    ctx.fillStyle = 'rgba(150,80,60,.35)';
+    ctx.fillStyle = theme.far;
+    const base = roofs.length ? roofs[0].h : H * 0.18;
     for (let i = 0; i < W; i += 46) {
       const h = 40 + ((i * 37) % 70);
-      ctx.fillRect(i, H - roofs[0].h - h * 0.6 - 30, 40, h + 200);
-      if (i % 184 === 0) { ctx.beginPath(); ctx.arc(i + 20, H - roofs[0].h - h * 0.6 - 30, 16, Math.PI, 0); ctx.fill(); }
+      ctx.fillRect(i, H - base - h * 0.6 - 30, 40, h + 200);
+      if (i % 184 === 0) { ctx.beginPath(); ctx.arc(i + 20, H - base - h * 0.6 - 30, 16, Math.PI, 0); ctx.fill(); }
     }
-    // chhatein
     roofs.forEach((r) => {
       const top = H - r.h;
-      ctx.fillStyle = r.color; ctx.fillRect(r.x, top, r.w, r.h);
+      ctx.fillStyle = theme.roofs[r.shade]; ctx.fillRect(r.x, top, r.w, r.h);
       ctx.fillStyle = 'rgba(43,26,18,.25)'; ctx.fillRect(r.x, top, r.w, 6);
       ctx.fillStyle = 'rgba(255,230,190,.35)';
       for (let wy = top + 22; wy < H - 10; wy += 30) for (let wx = r.x + 12; wx < r.x + r.w - 16; wx += 26) ctx.fillRect(wx, wy, 10, 14);
       if (r.tank) { ctx.fillStyle = '#2b1a12'; ctx.fillRect(r.x + r.w - 34, top - 22, 24, 22); }
     });
   }
-
   function drawFlyer(k) {
     if (k.falling) return;
     ctx.fillStyle = '#2b1a12';
@@ -445,11 +688,12 @@
     ctx.strokeStyle = '#2b1a12'; ctx.lineWidth = 3; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + (k.x > x ? 8 : -8), y - 12); ctx.stroke();
     if (k.isPlayer) { ctx.fillStyle = k.color; ctx.beginPath(); ctx.arc(x, y - 20, 3, 0, Math.PI * 2); ctx.fill(); }
+    if (k.isBoss) { ctx.fillStyle = '#ffc43d'; ctx.fillRect(x - 7, y - 24, 14, 4); }
   }
-
   function drawString(k) {
-    ctx.lineWidth = k.isPlayer ? 1.6 : 1.2;
-    ctx.strokeStyle = k.isPlayer ? 'rgba(255,255,255,.9)' : 'rgba(43,26,18,.55)';
+    ctx.lineWidth = k.isPlayer ? 1.8 : k.isBoss ? 1.6 : 1.2;
+    ctx.strokeStyle = k.isPlayer ? manjhaDef().color : k.isBoss ? 'rgba(43,26,18,.85)' : 'rgba(43,26,18,.55)';
+    ctx.globalAlpha = k.isPlayer ? 0.92 : 1;
     ctx.beginPath();
     if (k.falling) {
       if (k.cutAt) { ctx.moveTo(k.x, k.y + 10); ctx.quadraticCurveTo(k.x + 10, k.y + 40, k.x - 6, k.y + 70); }
@@ -458,41 +702,49 @@
       ctx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
     }
-    ctx.stroke();
+    ctx.stroke(); ctx.globalAlpha = 1;
   }
-
+  function drawKiteShape(g, k, s) {
+    g.save(); g.scale(s, s);
+    g.strokeStyle = k.color === '#2b1a12' ? k.accent : k.color; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, 26);
+    for (let i = 1; i <= 6; i++) g.lineTo(Math.sin(k.tailPhase + i) * 6, 26 + i * 6);
+    g.stroke();
+    g.fillStyle = k.color;
+    g.beginPath(); g.moveTo(0, -26); g.lineTo(22, 0); g.lineTo(0, 26); g.lineTo(-22, 0); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.25)';
+    g.beginPath(); g.moveTo(0, -26); g.lineTo(22, 0); g.lineTo(0, 0); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(43,26,18,.18)';
+    g.beginPath(); g.moveTo(0, 26); g.lineTo(-22, 0); g.lineTo(0, 0); g.closePath(); g.fill();
+    g.fillStyle = k.accent;
+    if (k.pattern === 'band') { g.beginPath(); g.moveTo(-11, -13); g.lineTo(11, -13); g.lineTo(16, -6); g.lineTo(-16, -6); g.closePath(); g.fill(); }
+    else if (k.pattern === 'eye') { g.beginPath(); g.ellipse(0, 2, 9, 5, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = k.color; g.beginPath(); g.arc(0, 2, 2.5, 0, Math.PI * 2); g.fill(); }
+    else if (k.pattern === 'phulkari') {
+      for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; g.beginPath(); g.moveTo(0, 2); g.lineTo(Math.cos(a) * 10, 2 + Math.sin(a) * 10); g.lineTo(Math.cos(a + 0.4) * 5, 2 + Math.sin(a + 0.4) * 5); g.closePath(); g.fill(); }
+    } else { g.beginPath(); g.arc(0, 4, 4, 0, Math.PI * 2); g.fill(); }
+    g.strokeStyle = 'rgba(43,26,18,.6)'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(0, -26); g.lineTo(0, 26); g.moveTo(-22, 0); g.quadraticCurveTo(0, -12, 22, 0); g.stroke();
+    g.restore();
+  }
   function drawKite(k) {
-    const s = k.isPlayer ? 1.1 : 1;
     ctx.save();
     ctx.translate(k.x, k.y);
     const tilt = k.falling ? k.rot : clamp(k.vx * 0.004, -0.4, 0.4) + Math.sin(k.tailPhase * 0.7) * 0.05;
     ctx.rotate(tilt);
-    ctx.scale(s, s);
-    // poonch
-    ctx.strokeStyle = k.color; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, 26);
-    for (let i = 1; i <= 6; i++) ctx.lineTo(Math.sin(k.tailPhase + i) * 6, 26 + i * 6);
-    ctx.stroke();
-    // body (diamond)
-    ctx.fillStyle = k.color;
-    ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(22, 0); ctx.lineTo(0, 26); ctx.lineTo(-22, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.28)';
-    ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(22, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(43,26,18,.18)';
-    ctx.beginPath(); ctx.moveTo(0, 26); ctx.lineTo(-22, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
-    // kaanp (spine)
-    ctx.strokeStyle = 'rgba(43,26,18,.6)'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(0, 26); ctx.moveTo(-22, 0); ctx.quadraticCurveTo(0, -12, 22, 0); ctx.stroke();
-    // chhota phool design
-    ctx.fillStyle = k.isPlayer ? '#e8436b' : '#fff6e6';
-    ctx.beginPath(); ctx.arc(0, 4, 4, 0, Math.PI * 2); ctx.fill();
+    drawKiteShape(ctx, k, k.size);
     ctx.restore();
-    if (k.isPlayer && !k.falling) {
+    if (k.isPlayer && !k.falling && state === 'play') {
       ctx.strokeStyle = 'rgba(255,246,230,.8)'; ctx.lineWidth = 2; ctx.setLineDash([4, 5]);
       ctx.beginPath(); ctx.arc(k.x, k.y, 34, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
+    if (k.isBoss && !k.falling) {
+      ctx.font = '700 12px "Plus Jakarta Sans", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(43,26,18,.75)';
+      const w = ctx.measureText(k.name).width + 12;
+      ctx.fillRect(k.x - w / 2, k.y - 58, w, 18);
+      ctx.fillStyle = '#ffc43d'; ctx.fillText(k.name, k.x, k.y - 45);
+    }
   }
-
   function drawPechSpark() {
     if (!pech) return;
     const { x, y } = pech.at;
@@ -505,10 +757,8 @@
       ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 10, y + Math.sin(a) * 10); ctx.lineTo(x + Math.cos(a) * 20, y + Math.sin(a) * 20); ctx.stroke();
     }
   }
-
   function render() {
-    drawSky();
-    drawCity();
+    drawSky(); drawCity();
     const kites = state === 'play' ? [...enemies, player] : menuKites;
     kites.forEach(drawFlyer);
     kites.forEach(drawString);
@@ -524,21 +774,19 @@
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    update(dt);
-    render();
+    update(dt); render();
     requestAnimationFrame(frame);
   }
 
-  // Testing ke liye chhota hook
+  // Testing hook
   window.__patang = {
-    get state() { return state; },
-    get score() { return score; },
-    get lives() { return lives; },
-    get pech() { return !!pech; },
-    start: startGame,
-    tap: pullTap,
+    get state() { return state; }, get score() { return score; }, get lives() { return lives; },
+    get pech() { return !!pech; }, get coins() { return save.coins; }, get unlocked() { return save.unlocked; },
+    get level() { return levelIndex; }, get bossSpawned() { return bossSpawned; },
+    tap: pullTap, startLevel, addCoins: (n) => { save.coins += n; refreshCoins(); },
   };
 
   resize();
+  refreshCoins();
   requestAnimationFrame(frame);
 })();

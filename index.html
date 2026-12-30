@@ -4,7 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>Patang Wars – Bo Kata!</title>
-<meta name="description" content="Punjab ki chhaton par patangbazi. Apni patang udao, dushman ki dor kaato." />
+<meta name="description" content="Punjab ki chhaton par patangbazi. Apni patang udao, dushman ki dor kaato, 5 shehar jeeto." />
+<meta name="theme-color" content="#2b1a12" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Plus+Jakarta+Sans:wght@500;700&display=swap" rel="stylesheet" />
@@ -13,46 +14,97 @@
 <body>
 <canvas id="game" aria-label="Patang Wars game canvas"></canvas>
 
+<button class="mute" id="muteBtn" aria-label="Aawaz band karo">
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path id="muteWaves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path id="muteX" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9l5 6M21 9l-5 6" style="display:none"/></svg>
+</button>
+
 <div class="hud" id="hud" hidden>
   <div class="hud-row">
     <div class="pill"><span class="lbl">Samay</span><span class="val" id="hudTime">90</span></div>
-    <div class="pill"><span class="lbl">Bo Kata</span><span class="val" id="hudScore">0</span></div>
+    <div class="pill"><span class="lbl">Bo Kata</span><span class="val" id="hudScore">0/3</span></div>
     <div class="pill"><span class="lbl">Jaan</span><span class="val" id="hudLives">3</span></div>
   </div>
-  <div class="wind pill" id="hudWind"><span class="lbl">Hawa</span><span class="arrow" id="windArrow">➜</span></div>
+  <div class="hud-row">
+    <div class="wind pill"><span class="lbl">Hawa</span><span class="arrow" id="windArrow">➜</span></div>
+    <div class="pill city"><span class="val" id="hudCity">Ludhiana 1</span></div>
+  </div>
 </div>
 
 <div class="pech" id="pech" hidden>
-  <div class="pech-title">PECH! Tap tap karke kheencho</div>
+  <div class="pech-title" id="pechTitle">PECH! Tap tap karke kheencho</div>
   <div class="bar-row"><span>Aap</span><div class="bar"><div class="fill you" id="barYou"></div></div></div>
-  <div class="bar-row"><span>Dushman</span><div class="bar"><div class="fill enemy" id="barEnemy"></div></div></div>
+  <div class="bar-row"><span id="enemyName">Dushman</span><div class="bar"><div class="fill enemy" id="barEnemy"></div></div></div>
   <div class="bar-row"><span>Tension</span><div class="bar tension"><div class="fill tens" id="barTension"></div></div></div>
   <div class="pech-hint" id="pechHint">Zyada tezi = dor tootegi. Laal se bacho.</div>
 </div>
 
 <div class="banner" id="banner" aria-live="polite"></div>
 
+<!-- Main menu -->
 <section class="screen" id="menu">
   <div class="card">
     <h1>Patang Wars</h1>
     <p class="tag">Chhat tumhari, aasmaan tumhara.</p>
+    <p class="coins-line">Sikke: <b id="menuCoins">100</b></p>
     <ul class="how">
       <li><b>Udao:</b> Screen par ungli rakho, patang ungli ki taraf jaayegi. Chhodoge to neeche aayegi.</li>
       <li><b>Pech:</b> Apni dor dushman ki dor se cross karao.</li>
       <li><b>Kheencho:</b> Pech mein jaldi-jaldi tap karo, lekin tension laal na ho.</li>
       <li><b>Tip:</b> Dushman se upar raho, height bonus milega.</li>
     </ul>
-    <button class="btn" id="startBtn">Khelo</button>
+    <div class="btn-row">
+      <button class="btn" id="playBtn">Khelo</button>
+      <button class="btn alt" id="shopBtn">Dukaan</button>
+    </div>
     <p class="safety">Asli zindagi mein Chinese/nylon manjha mat use karo. Ye insaano aur panchhiyon ke liye khatarnak hai.</p>
   </div>
 </section>
 
+<!-- Level map -->
+<section class="screen" id="map" hidden>
+  <div class="card wide">
+    <div class="card-head">
+      <button class="back" data-go="menu" aria-label="Wapas">‹</button>
+      <h2>Naksha</h2>
+      <span class="coins-chip">Sikke <b class="coinsVal">100</b></span>
+    </div>
+    <div class="cities" id="cities"></div>
+  </div>
+</section>
+
+<!-- Shop -->
+<section class="screen" id="shop" hidden>
+  <div class="card wide">
+    <div class="card-head">
+      <button class="back" id="shopBack" aria-label="Wapas">‹</button>
+      <h2>Dukaan</h2>
+      <span class="coins-chip">Sikke <b class="coinsVal">100</b></span>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="kites" role="tab">Patang</button>
+      <button class="tab" data-tab="manjha" role="tab">Manjha</button>
+    </div>
+    <div class="items" id="shopItems"></div>
+    <p class="safety">Game ka har manjha cotton ka hai. Asli zindagi mein bhi sirf cotton dor use karo.</p>
+  </div>
+</section>
+
+<!-- Result -->
 <section class="screen" id="over" hidden>
   <div class="card">
-    <h2 id="overTitle">Khel Khatam</h2>
+    <h2 id="overTitle">Level Paar!</h2>
+    <p class="stars" id="overStars">★★★</p>
     <p class="big" id="overScore">0</p>
     <p class="tag" id="overMsg">patang kaati</p>
-    <button class="btn" id="againBtn">Phir khelo</button>
+    <p class="coins-line" id="overCoins">+0 sikke</p>
+    <div class="btn-row">
+      <button class="btn" id="nextBtn">Agla Level</button>
+      <button class="btn alt" id="againBtn">Dobara</button>
+    </div>
+    <div class="btn-row small">
+      <button class="link" id="mapBtn">Naksha</button>
+      <button class="link" id="overShopBtn">Dukaan</button>
+    </div>
   </div>
 </section>
 
