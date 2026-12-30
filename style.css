@@ -151,3 +151,28 @@ h2 { font-size: 40px; }
 .join-row .btn { margin-top: 0; padding: 8px 22px; }
 .lobby-status { margin-top: 12px; min-height: 22px; font-size: 15px; text-align: center; color: var(--marigold); }
 .lobby-status.bad { color: #ff9aa9; }
+
+/* v0.4: multiplayer + leaderboard */
+.name-row { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.name-row input { font: inherit; font-size: 17px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--panel-border); background: rgba(0,0,0,.25); color: var(--cream); }
+.player-list, .standings { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.player-list li, .standings li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.06); font-size: 15px; }
+.standings li.me { outline: 2px solid #ffc43d; }
+.standings li b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.standings li span { font-size: 13px; opacity: .85; }
+.standings li .w { font-weight: 700; opacity: 1; }
+.dot { width: 14px; height: 14px; border-radius: 50%; flex: none; border: 2px solid rgba(255,255,255,.8); }
+#startBtn { width: 100%; margin-top: 6px; }
+.board-btn { width: 100%; margin-top: 8px; }
+.board-body { max-height: 62vh; overflow-y: auto; text-align: left; }
+.board-h { font-size: 15px; margin: 14px 0 6px; }
+.records { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rec, .cs { background: rgba(0,0,0,.06); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.rec b, .cs b { font-size: 17px; }
+.city-stars { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.bar { height: 5px; border-radius: 3px; background: rgba(0,0,0,.12); overflow: hidden; }
+.bar .fill { height: 100%; background: #ffc43d; }
+.board-empty { font-size: 14px; opacity: .8; }
+.lobby-box { grid-template-columns: minmax(0, 1fr); }
+.join-row input { width: 100%; }
+#duel .card { max-height: calc(100dvh - 24px); overflow-y: auto; }

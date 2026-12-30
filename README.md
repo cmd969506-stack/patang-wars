@@ -1,6 +1,6 @@
 # Patang Wars
 
-Punjab ki chhaton par patangbazi ka browser game (v0.3). Pure HTML5 Canvas, koi library nahi.
+Punjab ki chhaton par patangbazi ka browser game (v0.4). Pure HTML5 Canvas, koi library nahi.
 
 ## Kaise khelein
 - Screen par ungli rakho: patang ungli ki taraf jaati hai. Chhodo to neeche aati hai.
@@ -10,7 +10,7 @@ Punjab ki chhaton par patangbazi ka browser game (v0.3). Pure HTML5 Canvas, koi 
 - Har level mein tay ginti ki patang kaatni hai, 3 jaan ke saath.
 
 ## Levels
-5 shehar (Ludhiana, Amritsar, Jaipur, Ahmedabad, Delhi), har shehar mein 3 level. Teesra level Boss ka hai: kuch patang kaatne ke baad Ustaad aata hai. Jaan bachao to zyada star milenge.
+8 shehar (Ludhiana, Amritsar, Jaipur, Ahmedabad, Delhi, Lucknow, Hyderabad, Varanasi), har shehar mein 3 level (kul 24). Naye shehron mein Imambara, Charminar aur ghat ke mandir ki jhalak dikhti hai. Teesra level Boss ka hai: kuch patang kaatne ke baad Ustaad aata hai. Jaan bachao to zyada star milenge.
 
 ## Dukaan
 Sikke kamao aur 5 patang (Guddi se Shahi Basant tak) aur 4 cotton manjha kharido. Patang se Control, Taakat aur Lift badhti hai; manjha se Kaat, Mazbooti aur Aaram (tension jaldi utarna).
@@ -21,10 +21,16 @@ Web Audio se bana dhol aur tumbi wala music, pech aur dor tootne ki aawaz, aur "
 ## Save
 `save.js` sikke, kharidi hui patang/manjha, star aur khule level browser mein save karta hai (GitHub Pages par). Reload ke baad bhi progress rehti hai.
 
-## Online Muqabla (1v1)
-Menu mein "Dost se Muqabla" dabao. Ek player "Room banao" karke 5 akshar ka code dost ko bhejta hai, doosra code daal kar "Judo" karta hai. 2 minute mein pehle 5 patang kaatne wala jeetta hai.
+## Online Muqabla (2-4 khiladi)
+Menu mein "Online Muqabla" dabao, apna naam likho. Ek player "Room banao" karke 5 akshar ka code bhejta hai, baaki 1-3 dost code daal kar "Judo" karte hain. Sab jud jaayein to room wala "Muqabla shuru karo" dabata hai.
+- Har khiladi ki 3 jaan, 2.5 minute. Patang kat jaaye to ek jaan jaati hai. Jo aakhir tak bacha rahe wo jeetta hai; time khatam ho to zyada jaan, phir zyada kaati wala aage.
+- Result screen par sabki ranking aur room mein kitni jeet, dikhti hai.
+
+## Leaderboard
+Menu mein "Leaderboard": aapke records (kul kaati, star, shehar jeete, online muqable aur jeet), har shehar ke star, aur pichhle online room ki ranking. Sab data phone par save hota hai. Duniya bhar ka leaderboard ke liye online database (jaise Supabase/Firebase) chahiye, wo abhi nahi hai.
+
 - Connection: WebRTC peer-to-peer, [PeerJS](https://peerjs.com/) ke free public server se. Koi apna backend nahi chahiye.
-- Room banane wala (host) pech ka faisla karta hai; dono ke taps host tak jaate hain.
+- Room banane wala (host) pech ka faisla karta hai; sabke taps host tak jaate hain.
 - Kuch mobile networks (strict NAT) par direct connection nahi ban paata; aisa ho to Wi-Fi badal kar try karo.
 
 ## Local chalana

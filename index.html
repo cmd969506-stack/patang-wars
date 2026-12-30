@@ -56,7 +56,8 @@
       <button class="btn" id="playBtn">Khelo</button>
       <button class="btn alt" id="shopBtn">Dukaan</button>
     </div>
-    <button class="btn duel-btn" id="duelBtn">Dost se Muqabla (Online)</button>
+    <button class="btn duel-btn" id="duelBtn">Online Muqabla (2-4 khiladi)</button>
+    <button class="btn alt board-btn" id="boardBtn">Leaderboard</button>
     <p class="save-note" id="saveNote"></p>
     <p class="safety">Asli zindagi mein Chinese/nylon manjha mat use karo. Ye insaano aur panchhiyon ke liye khatarnak hai.</p>
   </div>
@@ -99,7 +100,11 @@
       <h2>Online Muqabla</h2>
       <span></span>
     </div>
-    <p class="lobby-text">Ek dost room banaye, doosra uska code daal kar jude. 2 minute mein jo pehle 5 patang kaatega, wo jeetega.</p>
+    <p class="lobby-text">Ek dost room banaye, baaki 1-3 dost code daal kar judein. Har khiladi ki 3 jaan, 2.5 minute. Jiski patang aakhir tak udti rahe, wo jeetega.</p>
+    <div class="name-row">
+      <label for="nameInput" class="lbl-join">Aapka naam</label>
+      <input id="nameInput" autocomplete="off" maxlength="12" placeholder="Patangbaaz" />
+    </div>
     <div class="lobby-box">
       <button class="btn" id="hostBtn">Room banao</button>
       <div class="room-code" id="roomCode" hidden></div>
@@ -113,6 +118,20 @@
       </div>
     </div>
     <p class="lobby-status" id="lobbyStatus" aria-live="polite"></p>
+    <ul class="player-list" id="playerList"></ul>
+    <button class="btn" id="startBtn" hidden>Muqabla shuru karo</button>
+  </div>
+</section>
+
+<!-- Leaderboard -->
+<section class="screen" id="board" hidden>
+  <div class="card wide">
+    <div class="card-head">
+      <button class="back" id="boardBack" aria-label="Wapas">‹</button>
+      <h2>Leaderboard</h2>
+      <span></span>
+    </div>
+    <div id="boardBody" class="board-body"></div>
   </div>
 </section>
 
