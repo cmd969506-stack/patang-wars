@@ -1,6 +1,6 @@
 # Patang Wars
 
-Punjab ki chhaton par patangbazi ka browser game (v0.2). Pure HTML5 Canvas, koi library nahi.
+Punjab ki chhaton par patangbazi ka browser game (v0.3). Pure HTML5 Canvas, koi library nahi.
 
 ## Kaise khelein
 - Screen par ungli rakho: patang ungli ki taraf jaati hai. Chhodo to neeche aati hai.
@@ -18,7 +18,14 @@ Sikke kamao aur 5 patang (Guddi se Shahi Basant tak) aur 4 cotton manjha kharido
 ## Aawaz
 Web Audio se bana dhol aur tumbi wala music, pech aur dor tootne ki aawaz, aur "Bo Kaata!" bolne wali aawaz (browser speech). Upar daayein button se aawaz band/chalu karo.
 
-Note: Progress abhi sirf us session tak rehti hai; page reload karne par sikke aur levels reset ho jaate hain.
+## Save
+`save.js` sikke, kharidi hui patang/manjha, star aur khule level browser mein save karta hai (GitHub Pages par). Reload ke baad bhi progress rehti hai.
+
+## Online Muqabla (1v1)
+Menu mein "Dost se Muqabla" dabao. Ek player "Room banao" karke 5 akshar ka code dost ko bhejta hai, doosra code daal kar "Judo" karta hai. 2 minute mein pehle 5 patang kaatne wala jeetta hai.
+- Connection: WebRTC peer-to-peer, [PeerJS](https://peerjs.com/) ke free public server se. Koi apna backend nahi chahiye.
+- Room banane wala (host) pech ka faisla karta hai; dono ke taps host tak jaate hain.
+- Kuch mobile networks (strict NAT) par direct connection nahi ban paata; aisa ho to Wi-Fi badal kar try karo.
 
 ## Local chalana
 ```

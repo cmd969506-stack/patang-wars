@@ -1,4 +1,4 @@
-// Patang Wars – v0.2 (levels, dukaan, music)
+// Patang Wars – v0.3 (levels, dukaan, music, save, online duel)
 // Pure Canvas 2D + Web Audio, koi external library nahi.
 (() => {
   'use strict';
@@ -12,7 +12,8 @@
     pech: $('pech'), pechTitle: $('pechTitle'), enemyName: $('enemyName'),
     barYou: $('barYou'), barEnemy: $('barEnemy'), barTension: $('barTension'), pechHint: $('pechHint'),
     banner: $('banner'),
-    screens: { menu: $('menu'), map: $('map'), shop: $('shop'), over: $('over') },
+    screens: { menu: $('menu'), map: $('map'), shop: $('shop'), over: $('over'), duel: $('duel') },
+    scoreLbl: $('hudScoreLbl'), livesLbl: $('hudLivesLbl'), roomCode: $('roomCode'), lobbyStatus: $('lobbyStatus'), joinInput: $('joinInput'), mapBtn: $('mapBtn'), againBtn: $('againBtn'),
     overTitle: $('overTitle'), overStars: $('overStars'), overScore: $('overScore'), overMsg: $('overMsg'), overCoins: $('overCoins'),
     nextBtn: $('nextBtn'), cities: $('cities'), shopItems: $('shopItems'), menuCoins: $('menuCoins'),
   };
@@ -64,6 +65,21 @@
     stars: new Array(LEVELS.length).fill(0),
     unlocked: 1,
   };
+  const STORE = window.PatangStore && window.PatangStore.available ? window.PatangStore : null;
+  function persist() { if (STORE) STORE.save(save); }
+  (function loadSave() {
+    if (!STORE) return;
+    const d = STORE.load();
+    if (!d || typeof d !== 'object') return;
+    if (typeof d.coins === 'number' && d.coins >= 0) save.coins = Math.floor(d.coins);
+    const okK = (id) => KITES.some((k) => k.id === id), okM = (id) => MANJHA.some((m) => m.id === id);
+    if (d.owned && Array.isArray(d.owned.kites)) save.owned.kites = ['guddi', ...d.owned.kites.filter((id) => okK(id) && id !== 'guddi')];
+    if (d.owned && Array.isArray(d.owned.manjha)) save.owned.manjha = ['sooti', ...d.owned.manjha.filter((id) => okM(id) && id !== 'sooti')];
+    if (d.equipped && save.owned.kites.includes(d.equipped.kite)) save.equipped.kite = d.equipped.kite;
+    if (d.equipped && save.owned.manjha.includes(d.equipped.manjha)) save.equipped.manjha = d.equipped.manjha;
+    if (Array.isArray(d.stars)) d.stars.forEach((v, i) => { if (i < save.stars.length) save.stars[i] = Math.max(0, Math.min(3, v | 0)); });
+    if (typeof d.unlocked === 'number') save.unlocked = Math.max(1, Math.min(LEVELS.length, d.unlocked | 0));
+  })();
   const kiteDef = () => KITES.find((k) => k.id === save.equipped.kite);
   const manjhaDef = () => MANJHA.find((m) => m.id === save.equipped.manjha);
 
@@ -75,6 +91,9 @@
   let timeLeft, score, lives, wind = { x: 0.6 }, windTimer, pech = null, elapsed, bannerTimer = 0;
   let earned = 0, bossSpawned = false, bossCut = false, shopReturn = 'menu', shopTab = 'kites';
   const pointer = { down: false, x: 0, y: 0 };
+  let mode = 'career'; // career | duel
+  let pechCooldown = 0;
+  let net = {}; let remote = null; let duel = { them: 0, target: 5, sendT: 0, puT: 0, opp: null, over: false };
 
   // ---------- Audio ----------
   const audio = { ctx: null, master: null, music: null, sfx: null, muted: false, timer: null, step: 0, nextTime: 0, playing: false };
@@ -210,7 +229,8 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     groundY = H * 0.82;
     buildRoofs();
-    if (player) { player.ax = W * 0.5; player.ay = roofTop(W * 0.5) - 26; }
+    if (player) { player.ax = W * (player.fx || 0.5); player.ay = roofTop(player.ax) - 26; }
+    if (remote) { remote.ax = W * remote.fx; remote.ay = roofTop(remote.ax) - 24; }
     enemies.forEach((e) => { e.ax = clamp(e.ax, 20, W - 20); e.ay = roofTop(e.ax) - 24; });
     menuKites = [];
   }
@@ -242,10 +262,10 @@
       respawn: 0,
     };
   }
-  function makePlayer() {
+  function makePlayer(fx = 0.5) {
     const d = kiteDef();
-    const p = makeKite(W * 0.5, { isPlayer: true, color: d.color, accent: d.accent, pattern: d.pattern, size: 1.1 });
-    p.y = p.ay - 180;
+    const p = makeKite(W * fx, { isPlayer: true, color: d.color, accent: d.accent, pattern: d.pattern, size: 1.1 });
+    p.y = p.ay - 180; p.fx = fx;
     return p;
   }
   function spawnEnemy(boss) {
@@ -358,7 +378,7 @@
       save.coins -= it.price; owned.push(id); sfx.coin();
     } else sfx.click();
     if (tab === 'kites') save.equipped.kite = id; else save.equipped.manjha = id;
-    renderShop(); refreshCoins();
+    renderShop(); refreshCoins(); persist();
     return true;
   }
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { sfx.click(); shopTab = t.dataset.tab; renderShop(); }));
@@ -366,6 +386,8 @@
   // ---------- Level flow ----------
   function startLevel(idx) {
     initAudio();
+    if (mode === 'duel') closeNet();
+    mode = 'career'; remote = null;
     levelIndex = idx; level = LEVELS[idx]; theme = CITIES[level.city];
     state = 'play';
     timeLeft = level.time; score = 0; lives = MAX_LIVES; elapsed = 0; earned = 0;
@@ -396,6 +418,7 @@
       sfx.levelWin();
     } else sfx.levelLose();
     save.coins += earned;
+    persist();
 
     const last = levelIndex === LEVELS.length - 1;
     ui.overTitle.textContent = won ? (last ? 'Aasmaan ke Raja!' : level.boss ? `${theme.name} Jeet Liya!` : 'Level Paar!') : lives <= 0 ? 'Dor Khatam' : 'Samay Khatam';
@@ -406,6 +429,7 @@
       : `Zaroorat thi ${level.target} ki. Dukaan se behtar patang ya manjha lo.`;
     ui.overCoins.textContent = `+${earned} sikke · Kul ${save.coins}`;
     ui.nextBtn.hidden = !(won && !last);
+    ui.mapBtn.textContent = 'Naksha'; ui.againBtn.textContent = 'Dobara';
     ui.nextBtn.textContent = level.boss ? 'Agla Shehar' : 'Agla Level';
     show('over');
   }
@@ -419,8 +443,14 @@
   }
   function updateHud() {
     ui.time.textContent = Math.ceil(timeLeft);
-    ui.score.textContent = `${score}/${level.target}`;
-    ui.lives.textContent = '♦'.repeat(Math.max(0, lives)) || '0';
+    if (mode === 'duel') {
+      ui.scoreLbl.textContent = 'Aap'; ui.livesLbl.textContent = 'Dost';
+      ui.score.textContent = `${score}/${duel.target}`; ui.lives.textContent = `${duel.them}/${duel.target}`;
+    } else {
+      ui.scoreLbl.textContent = 'Bo Kata'; ui.livesLbl.textContent = 'Jaan';
+      ui.score.textContent = `${score}/${level.target}`;
+      ui.lives.textContent = '♦'.repeat(Math.max(0, lives)) || '0';
+    }
     ui.wind.style.transform = `scaleX(${wind.x >= 0 ? 1 : -1}) scale(${0.8 + Math.abs(wind.x) * 0.5})`;
   }
 
@@ -450,8 +480,13 @@
   $('shopBtn').addEventListener('click', () => { initAudio(); sfx.click(); shopReturn = 'menu'; show('shop'); });
   $('overShopBtn').addEventListener('click', () => { sfx.click(); shopReturn = 'over'; show('shop'); });
   $('shopBack').addEventListener('click', () => { sfx.click(); show(shopReturn); });
-  $('mapBtn').addEventListener('click', () => { sfx.click(); show('map'); });
-  $('againBtn').addEventListener('click', () => { sfx.click(); startLevel(levelIndex); });
+  $('mapBtn').addEventListener('click', () => { sfx.click(); if (mode === 'duel') { closeNet(); mode = 'career'; remote = null; show('menu'); } else show('map'); });
+  $('againBtn').addEventListener('click', () => { sfx.click(); if (mode === 'duel') requestRematch(); else startLevel(levelIndex); });
+  $('duelBtn').addEventListener('click', () => { initAudio(); sfx.click(); resetLobby(); show('duel'); });
+  $('duelBack').addEventListener('click', () => { sfx.click(); closeNet(); show('menu'); });
+  $('hostBtn').addEventListener('click', () => { sfx.click(); hostRoom(); });
+  $('joinBtn').addEventListener('click', () => { sfx.click(); joinRoom(ui.joinInput.value); });
+  ui.joinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(ui.joinInput.value); });
   $('nextBtn').addEventListener('click', () => { sfx.click(); startLevel(levelIndex + 1); });
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { sfx.click(); show(b.dataset.go); }));
   window.addEventListener('resize', resize);
@@ -460,13 +495,15 @@
   function startPech(enemy, at) {
     pech = { enemy, you: 0, them: 0, tension: 20, at, t: 0 };
     ui.pech.hidden = false;
-    ui.enemyName.textContent = enemy.isBoss ? 'Ustaad' : 'Dushman';
-    ui.pechTitle.textContent = enemy.isBoss ? `${enemy.name} se PECH!` : 'PECH! Tap tap karke kheencho';
+    ui.enemyName.textContent = mode === 'duel' ? 'Dost' : enemy.isBoss ? 'Ustaad' : 'Dushman';
+    pech.tb = 20; pech.them = 0;
+    ui.pechTitle.textContent = mode === 'duel' ? 'Dost se PECH! Tap tap karo' : enemy.isBoss ? `${enemy.name} se PECH!` : 'PECH! Tap tap karke kheencho';
     sfx.pech();
     showBanner('PECH!', false, 700);
   }
   function pullTap() {
     if (!pech) return;
+    if (mode === 'duel' && net.role === 'guest') { send({ t: 'tap' }); sfx.pull(); if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) {} return; }
     const k = kiteDef(), m = manjhaDef();
     const heightBonus = player.y < pech.enemy.y - 15 ? 1.3 : 1;
     pech.you += m.sharp * k.power * heightBonus * (pech.enemy.isBoss ? 0.8 : 1);
@@ -475,6 +512,7 @@
     if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) {}
   }
   function updatePech(dt) {
+    if (mode === 'duel') return updatePechDuel(dt);
     const p = pech, m = manjhaDef();
     p.t += dt;
     p.tension = Math.max(0, p.tension - m.decay * dt);
@@ -539,6 +577,265 @@
     }
   }
 
+  // ---------- Online duel (PeerJS / WebRTC, host-authoritative) ----------
+  const PEER_PREFIX = 'patangwars26-';
+  const DUEL_LEVEL = { city: 3, idx: 0, boss: false, target: 5, time: 120, diff: 1.5, maxEnemies: 0 };
+  function setLobby(text, bad) { ui.lobbyStatus.textContent = text; ui.lobbyStatus.classList.toggle('bad', !!bad); }
+  function resetLobby() { ui.roomCode.hidden = true; ui.roomCode.textContent = ''; setLobby(''); $('hostBtn').disabled = false; $('joinBtn').disabled = false; }
+  function loadPeer() {
+    return new Promise((res, rej) => {
+      if (window.Peer) return res();
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      s.onload = () => res(); s.onerror = () => rej(new Error('peerjs'));
+      document.head.appendChild(s);
+    });
+  }
+  function genCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
+  function closeNet() {
+    const n = net; net = {};
+    try { n.conn && n.conn.close(); } catch (e) {}
+    try { n.peer && n.peer.destroy(); } catch (e) {}
+  }
+  function send(m) { try { if (net.conn && net.conn.open) net.conn.send(m); } catch (e) {} }
+  function myStats() { return { kite: save.equipped.kite, manjha: save.equipped.manjha }; }
+
+  async function hostRoom(attempt = 0) {
+    closeNet(); resetLobby();
+    $('hostBtn').disabled = true;
+    setLobby('Room ban raha hai...');
+    try { await loadPeer(); } catch (e) { $('hostBtn').disabled = false; return setLobby('Online service load nahi hui. Internet check karo.', true); }
+    const code = genCode();
+    const peer = new window.Peer(PEER_PREFIX + code);
+    net = { peer, role: 'host', code };
+    peer.on('open', () => {
+      ui.roomCode.textContent = code; ui.roomCode.hidden = false;
+      setLobby('Ye code dost ko bhejo. Uske judne ka intezaar...');
+    });
+    peer.on('connection', (c) => { if (net.conn) { c.close(); return; } setupConn(c); });
+    peer.on('error', (e) => {
+      if (e.type === 'unavailable-id' && attempt < 3) return hostRoom(attempt + 1);
+      $('hostBtn').disabled = false;
+      setLobby('Room nahi bana (' + e.type + '). Dobara try karo.', true);
+    });
+  }
+  async function joinRoom(raw) {
+    const code = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 5) return setLobby('5 akshar ka code daalo.', true);
+    closeNet(); ui.roomCode.hidden = true;
+    $('joinBtn').disabled = true;
+    setLobby('Room se jud rahe hain...');
+    try { await loadPeer(); } catch (e) { $('joinBtn').disabled = false; return setLobby('Online service load nahi hui. Internet check karo.', true); }
+    const peer = new window.Peer();
+    net = { peer, role: 'guest', code };
+    peer.on('open', () => setupConn(peer.connect(PEER_PREFIX + code, { reliable: true })));
+    peer.on('error', (e) => {
+      $('joinBtn').disabled = false;
+      setLobby(e.type === 'peer-unavailable' ? 'Ye room nahi mila. Code dobara check karo.' : 'Judne mein dikkat (' + e.type + ').', true);
+    });
+  }
+  function setupConn(c) {
+    net.conn = c;
+    c.on('open', () => {
+      setLobby('Jud gaye! Muqabla shuru ho raha hai...');
+      send({ t: 'hello', ...myStats() });
+      if (net.role === 'host') setTimeout(() => hostStart(), 900);
+    });
+    c.on('data', onNet);
+    c.on('close', netLost);
+    c.on('error', netLost);
+  }
+  function netLost() {
+    if (!net.conn) return;
+    net.conn = null;
+    if (mode === 'duel' && state === 'play') endDuel('Dost ka connection toot gaya');
+    else if (!ui.screens.duel.hidden) { setLobby('Connection toot gaya. Dobara room banao.', true); $('hostBtn').disabled = false; $('joinBtn').disabled = false; }
+    else if (mode === 'duel') ui.overMsg.textContent = 'Dost chala gaya. Menu par jao.';
+  }
+  function hostStart() {
+    const w = rand(0.4, 1) * (Math.random() < 0.5 ? -1 : 1);
+    send({ t: 'start', wind: w });
+    startDuel(w);
+  }
+  function requestRematch() {
+    if (!net.conn) { closeNet(); mode = 'career'; remote = null; resetLobby(); show('duel'); return; }
+    if (net.role === 'host') hostStart();
+    else { send({ t: 'rematch' }); ui.overMsg.textContent = 'Dost ko dobara khelne ka sandesh bheja...'; }
+  }
+  function startDuel(windX) {
+    initAudio();
+    mode = 'duel'; state = 'play'; level = DUEL_LEVEL; theme = CITIES[DUEL_LEVEL.city];
+    timeLeft = DUEL_LEVEL.time; score = 0; lives = 99; elapsed = 0; earned = 0;
+    duel.them = 0; duel.over = false; duel.sendT = 0; duel.puT = 0;
+    wind = { x: windX }; windTimer = WIND_CHANGE;
+    pech = null; particles = []; enemies = [];
+    buildRoofs();
+    const myFx = net.role === 'host' ? 0.3 : 0.7;
+    player = makePlayer(myFx);
+    remote = makeRemote(1 - myFx);
+    hideScreens(); ui.hud.hidden = false; ui.pech.hidden = true;
+    ui.city.textContent = 'Online Muqabla';
+    updateHud();
+    showBanner('Muqabla!', false, 1000);
+  }
+  function remoteLook() {
+    const d = KITES.find((k) => k.id === (duel.opp && duel.opp.kite)) || KITES[0];
+    return d.id === save.equipped.kite ? { color: '#1f9e8f', accent: '#fff6e6', pattern: d.pattern } : d;
+  }
+  function makeRemote(fx) {
+    const d = remoteLook();
+    const r = makeKite(W * fx, { color: d.color, accent: d.accent, pattern: d.pattern, size: 1.1, name: 'Dost' });
+    r.ai = null; r.isRemote = true; r.fx = fx; r.tx = r.x; r.ty = r.ay - 180; r.y = r.ty;
+    return r;
+  }
+  function oppDefs() {
+    return {
+      k: KITES.find((k) => k.id === (duel.opp && duel.opp.kite)) || KITES[0],
+      m: MANJHA.find((m) => m.id === (duel.opp && duel.opp.manjha)) || MANJHA[0],
+    };
+  }
+  function onNet(m) {
+    if (!m || typeof m !== 'object') return;
+    switch (m.t) {
+      case 'hello':
+        duel.opp = { kite: m.kite, manjha: m.manjha };
+        if (remote) { const d = remoteLook(); remote.color = d.color; remote.accent = d.accent; remote.pattern = d.pattern; }
+        break;
+      case 'start': if (net.role === 'guest') startDuel(m.wind); break;
+      case 'rematch': if (net.role === 'host' && state === 'over') hostStart(); break;
+      case 's':
+        if (remote && mode === 'duel') { remote.tx = m.x * W; remote.ty = m.y * H; }
+        break;
+      case 'wind':
+        if (net.role === 'guest') { wind.x = m.x; showBanner('Hawa badli', false, 800); updateHud(); }
+        break;
+      case 'pech':
+        if (net.role === 'guest' && state === 'play' && !pech && remote) startPech(remote, { x: m.x * W, y: m.y * H });
+        break;
+      case 'tap':
+        if (net.role === 'host' && pech) {
+          const o = oppDefs();
+          const hb = remote.y < player.y - 15 ? 1.3 : 1;
+          pech.them += o.m.sharp * o.k.power * hb;
+          pech.tb += 11;
+        }
+        break;
+      case 'pu':
+        if (net.role === 'guest' && pech) { pech.you = m.b; pech.them = m.a; pech.tension = m.tb; pech.view = true; }
+        break;
+      case 'cut': applyCut(m.loser, m.reason, { x: m.x * W, y: m.y * H }); break;
+    }
+  }
+  function updatePechDuel(dt) {
+    const p = pech, m = manjhaDef();
+    p.t += dt;
+    if (net.role === 'host') {
+      const o = oppDefs();
+      p.tension = Math.max(0, p.tension - m.decay * dt);
+      p.tb = Math.max(0, p.tb - o.m.decay * dt);
+      const tA = (p.tension / m.strength) * 100, tB = (p.tb / o.m.strength) * 100;
+      duel.puT -= dt;
+      if (duel.puT <= 0) { duel.puT = 0.066; send({ t: 'pu', a: p.you, b: p.them, ta: tA, tb: tB }); }
+      paintPech(p.you, p.them, tA);
+      let loser = null, reason = '';
+      if (tA >= 100) { loser = 'host'; reason = 'tooti'; }
+      else if (tB >= 100) { loser = 'guest'; reason = 'tooti'; }
+      else if (p.you >= 100) { loser = 'guest'; reason = 'kati'; }
+      else if (p.them >= 100) { loser = 'host'; reason = 'kati'; }
+      if (loser) {
+        const at = p.at;
+        send({ t: 'cut', loser, reason, x: at.x / W, y: at.y / H });
+        applyCut(loser, reason, at);
+      }
+    } else {
+      paintPech(p.you, p.them, p.tension);
+    }
+  }
+  function paintPech(you, them, tPct) {
+    ui.barYou.style.width = Math.min(100, you) + '%';
+    ui.barEnemy.style.width = Math.min(100, them) + '%';
+    ui.barTension.style.width = Math.min(100, tPct) + '%';
+    ui.barTension.style.background = tPct > 80 ? 'var(--rose)' : tPct > 55 ? 'var(--marigold)' : 'var(--teal)';
+    ui.pechHint.textContent = tPct > 80 ? 'Ruko! Dor tootne wali hai' : player.y < remote.y - 15 ? 'Height bonus mil raha hai' : 'Zyada tezi = dor tootegi. Laal se bacho.';
+  }
+  function applyCut(loser, reason, at) {
+    if (mode !== 'duel' || state !== 'play') return;
+    pech = null; ui.pech.hidden = true;
+    const iLost = loser === net.role;
+    if (iLost) {
+      duel.them++;
+      cutKite(player, at); player.respawn = 1.6;
+      showBanner(reason === 'tooti' ? 'Dor Tooti!' : 'Kat Gayi!', true); sfx.snap();
+    } else {
+      score++; earned += 15;
+      cutKite(remote, at); remote.respawn = 1.6;
+      showBanner('BO KATA!'); sfx.win(); burst(at.x, at.y, 40);
+    }
+    pechCooldown = 1;
+    updateHud();
+    if (score >= duel.target || duel.them >= duel.target) setTimeout(() => mode === 'duel' && state === 'play' && endDuel(), 1400);
+  }
+  function endDuel(reason) {
+    if (duel.over) return;
+    duel.over = true;
+    state = 'over'; pech = null; ui.pech.hidden = true; ui.hud.hidden = true;
+    const won = score > duel.them, tie = score === duel.them;
+    if (won && !reason) earned += 50;
+    save.coins += earned; persist();
+    if (won) sfx.levelWin(); else sfx.levelLose();
+    ui.overTitle.textContent = reason ? 'Muqabla Ruka' : won ? 'Aap Jeete!' : tie ? 'Barabar!' : 'Dost Jeeta';
+    ui.overStars.innerHTML = '';
+    ui.overScore.textContent = `${score} - ${duel.them}`;
+    ui.overMsg.textContent = reason || (won ? 'Dost ki patang ka aasmaan aapka hua' : tie ? 'Ek aur muqabla ho jaaye?' : 'Dukaan se behtar manjha lo aur badla lo');
+    ui.overCoins.textContent = `+${earned} sikke · Kul ${save.coins}`;
+    ui.nextBtn.hidden = true;
+    ui.againBtn.textContent = 'Dobara khelo';
+    ui.mapBtn.textContent = 'Menu';
+    show('over');
+  }
+  function updateDuel(dt) {
+    elapsed += dt; timeLeft -= dt;
+    if (net.role === 'host') {
+      windTimer -= dt;
+      if (windTimer <= 0) {
+        windTimer = WIND_CHANGE;
+        const old = Math.sign(wind.x);
+        wind.x = rand(0.3, 1) * (Math.random() < 0.6 ? -old : old);
+        send({ t: 'wind', x: wind.x });
+        showBanner('Hawa badli', false, 800);
+      }
+    }
+    if (timeLeft <= 0) { timeLeft = 0; updateHud(); endDuel(); return; }
+    const k = kiteDef();
+    if (player.alive) {
+      if (pech) { player.vx *= 0.9; player.vy *= 0.9; constrain(player); }
+      else updateKiteFlight(player, pointer.x, pointer.y - 30, pointer.down, dt, k.control, k.lift);
+    } else {
+      updateFalling(player, dt);
+      player.respawn -= dt;
+      if (player.respawn <= 0) { player = makePlayer(player.fx); player.y = player.ay - 140; }
+    }
+    if (remote.alive) {
+      const f = Math.min(1, dt * 12);
+      remote.vx = (remote.tx - remote.x) / Math.max(dt, 0.001) * 0.05;
+      remote.x += (remote.tx - remote.x) * f; remote.y += (remote.ty - remote.y) * f;
+      remote.tailPhase += dt * 6;
+    } else {
+      updateFalling(remote, dt);
+      remote.respawn -= dt;
+      if (remote.respawn <= 0) { const r = makeRemote(remote.fx); r.x = remote.tx; r.y = remote.ty; remote = r; }
+    }
+    duel.sendT -= dt;
+    if (duel.sendT <= 0) { duel.sendT = 0.05; send({ t: 's', x: player.x / W, y: player.y / H }); }
+    pechCooldown -= dt;
+    if (pech) updatePech(dt);
+    else if (net.role === 'host' && player.alive && remote.alive && pechCooldown <= 0) {
+      const hit = stringsCross(player, remote);
+      if (hit) { send({ t: 'pech', x: hit.x / W, y: hit.y / H }); startPech(remote, hit); pechCooldown = 0.8; }
+    }
+    if (Math.floor(timeLeft) !== Math.floor(timeLeft + dt)) updateHud();
+  }
+
   // ---------- Update ----------
   function constrain(k) {
     const d = dist(k.ax, k.ay, k.x, k.y);
@@ -576,7 +873,6 @@
     updateKiteFlight(e, ai.tx, ai.ty, true, dt, (0.9 + difficulty() * 0.15) * (e.isBoss ? 1.3 : 1));
   }
 
-  let pechCooldown = 0;
   function update(dt) {
     clouds.forEach((c) => { c.x += c.v * Math.sign(wind.x || 1) * dt; if (c.x > W + 120) c.x = -120; if (c.x < -120) c.x = W + 120; });
     if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) ui.banner.classList.remove('show'); }
@@ -584,6 +880,7 @@
     particles = particles.filter((p) => p.life > 0);
 
     if (state !== 'play') { idleMenu(dt); return; }
+    if (mode === 'duel') { updateDuel(dt); return; }
 
     elapsed += dt; timeLeft -= dt; windTimer -= dt;
     if (windTimer <= 0) {
@@ -737,7 +1034,7 @@
       ctx.strokeStyle = 'rgba(255,246,230,.8)'; ctx.lineWidth = 2; ctx.setLineDash([4, 5]);
       ctx.beginPath(); ctx.arc(k.x, k.y, 34, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
-    if (k.isBoss && !k.falling) {
+    if ((k.isBoss || k.isRemote) && !k.falling) {
       ctx.font = '700 12px "Plus Jakarta Sans", sans-serif'; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(43,26,18,.75)';
       const w = ctx.measureText(k.name).width + 12;
@@ -759,7 +1056,7 @@
   }
   function render() {
     drawSky(); drawCity();
-    const kites = state === 'play' ? [...enemies, player] : menuKites;
+    const kites = state === 'play' ? (mode === 'duel' && remote ? [remote, player] : [...enemies, player]) : menuKites;
     kites.forEach(drawFlyer);
     kites.forEach(drawString);
     if (pech) { const h = stringsCross(player, pech.enemy); if (h) pech.at = h; }
@@ -783,9 +1080,11 @@
     get state() { return state; }, get score() { return score; }, get lives() { return lives; },
     get pech() { return !!pech; }, get coins() { return save.coins; }, get unlocked() { return save.unlocked; },
     get level() { return levelIndex; }, get bossSpawned() { return bossSpawned; },
+    get mode() { return mode; }, get them() { return duel.them; }, get role() { return net.role; }, get connected() { return !!(net.conn && net.conn.open); },
     tap: pullTap, startLevel, addCoins: (n) => { save.coins += n; refreshCoins(); },
   };
 
+  $('saveNote').textContent = STORE ? 'Aapki progress isi phone ke browser mein save hoti hai.' : 'Is preview mein progress save nahi hoti. GitHub Pages wale link par hoti hai.';
   resize();
   refreshCoins();
   requestAnimationFrame(frame);

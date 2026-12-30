@@ -21,8 +21,8 @@
 <div class="hud" id="hud" hidden>
   <div class="hud-row">
     <div class="pill"><span class="lbl">Samay</span><span class="val" id="hudTime">90</span></div>
-    <div class="pill"><span class="lbl">Bo Kata</span><span class="val" id="hudScore">0/3</span></div>
-    <div class="pill"><span class="lbl">Jaan</span><span class="val" id="hudLives">3</span></div>
+    <div class="pill"><span class="lbl" id="hudScoreLbl">Bo Kata</span><span class="val" id="hudScore">0/3</span></div>
+    <div class="pill"><span class="lbl" id="hudLivesLbl">Jaan</span><span class="val" id="hudLives">3</span></div>
   </div>
   <div class="hud-row">
     <div class="wind pill"><span class="lbl">Hawa</span><span class="arrow" id="windArrow">➜</span></div>
@@ -56,6 +56,8 @@
       <button class="btn" id="playBtn">Khelo</button>
       <button class="btn alt" id="shopBtn">Dukaan</button>
     </div>
+    <button class="btn duel-btn" id="duelBtn">Dost se Muqabla (Online)</button>
+    <p class="save-note" id="saveNote"></p>
     <p class="safety">Asli zindagi mein Chinese/nylon manjha mat use karo. Ye insaano aur panchhiyon ke liye khatarnak hai.</p>
   </div>
 </section>
@@ -89,6 +91,31 @@
   </div>
 </section>
 
+<!-- Online duel lobby -->
+<section class="screen" id="duel" hidden>
+  <div class="card wide">
+    <div class="card-head">
+      <button class="back" id="duelBack" aria-label="Wapas">‹</button>
+      <h2>Online Muqabla</h2>
+      <span></span>
+    </div>
+    <p class="lobby-text">Ek dost room banaye, doosra uska code daal kar jude. 2 minute mein jo pehle 5 patang kaatega, wo jeetega.</p>
+    <div class="lobby-box">
+      <button class="btn" id="hostBtn">Room banao</button>
+      <div class="room-code" id="roomCode" hidden></div>
+    </div>
+    <div class="lobby-or">ya</div>
+    <div class="lobby-box join">
+      <label for="joinInput" class="lbl-join">Dost ka room code</label>
+      <div class="join-row">
+        <input id="joinInput" inputmode="text" autocomplete="off" maxlength="5" placeholder="AB12C" />
+        <button class="btn alt" id="joinBtn">Judo</button>
+      </div>
+    </div>
+    <p class="lobby-status" id="lobbyStatus" aria-live="polite"></p>
+  </div>
+</section>
+
 <!-- Result -->
 <section class="screen" id="over" hidden>
   <div class="card">
@@ -108,6 +135,7 @@
   </div>
 </section>
 
+<script src="save.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

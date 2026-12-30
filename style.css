@@ -134,3 +134,20 @@ h2 { font-size: 40px; }
 
 .screen { padding-top: 60px; }
 .card.wide { max-height: calc(100dvh - 76px); }
+
+/* ---------- v0.3: save + online duel ---------- */
+.duel-btn { width: 100%; margin-top: 12px; background: var(--teal); color: var(--cream); box-shadow: 0 4px 0 #136b60; font-size: 20px; }
+.duel-btn:active { box-shadow: 0 1px 0 #136b60; }
+.save-note { margin-top: 10px; font-size: 12px; opacity: .75; }
+.lobby-text { font-size: 15px; line-height: 1.45; opacity: .92; margin-bottom: 14px; }
+.lobby-box { background: rgba(255,255,255,.05); border: 1px solid var(--panel-border); border-radius: 14px; padding: 14px; display: grid; gap: 10px; justify-items: center; }
+.lobby-box .btn { margin-top: 0; }
+.room-code { font-family: var(--font-display); font-size: 44px; font-weight: 800; letter-spacing: 8px; color: var(--marigold); line-height: 1; }
+.lobby-or { text-align: center; margin: 10px 0; opacity: .7; font-size: 14px; }
+.lobby-box.join { justify-items: stretch; }
+.lbl-join { font-size: 14px; opacity: .85; }
+.join-row { display: flex; gap: 8px; }
+.join-row input { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 24px; font-weight: 800; letter-spacing: 4px; text-transform: uppercase; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--panel-border); background: rgba(0,0,0,.25); color: var(--cream); }
+.join-row .btn { margin-top: 0; padding: 8px 22px; }
+.lobby-status { margin-top: 12px; min-height: 22px; font-size: 15px; text-align: center; color: var(--marigold); }
+.lobby-status.bad { color: #ff9aa9; }
